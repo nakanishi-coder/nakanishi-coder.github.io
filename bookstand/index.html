@@ -77648,7 +77648,12 @@ const stress=()=>mode==='stress', shape=()=>step===0||original, expanded=()=>!sh
 let lastScale='1500';
 function queue(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;draw()})}}
 function press(id,i){all(id+' button').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))}
-function setView(i){view=i;[yaw,pitch]=[[stress()?-.53:.39,.3],[0,0],[Math.PI,0]][i];zoom=1;press('#preset',i);queue()}
+function setView(i){
+ view=i;
+ [yaw,pitch]=[[stress()?-.53:.39,.3],[0,0],[Math.PI,0]][i];
+ press('#preset',i);
+ queue()
+}
 function scale(z){zoom=Math.min(2.8,Math.max(.55,z));queue()}
 function orbit(dx,dy){yaw+=dx;pitch=Math.min(1.56,Math.max(-1.5,pitch+dy));view=-1;press('#preset',-1);queue()}
 function mount(k){
@@ -77726,6 +77731,37 @@ function prepare(k){
  if(o.field)o.field.visible=false;
  if(!shape())field(k,stress(),+amp.value).visible=true
 }
+// Bound every lesson model once, including the largest available displacement display.
+const orbitCenter = V(137, 125, 69);
+function measureOrbitBounds() {
+  let maxHorizontalRadius = 0;
+  let maxRadius = 0;
+  function include(x, y, z) {
+    const horizontalRadius = Math.hypot(x - orbitCenter.x, z - orbitCenter.z);
+    maxHorizontalRadius = Math.max(maxHorizontalRadius, horizontalRadius);
+    maxRadius = Math.max(maxRadius, Math.hypot(horizontalRadius, y - orbitCenter.y));
+  }
+
+  const maxDisplacementScale = Math.max(...Array.from(amp.options, option => Number(option.value)));
+  for (const model of FEM) {
+    for (const [x, y, z, dx, dy, dz] of model.nodes) {
+      include(x, y, z);
+      include(x + dx * maxDisplacementScale, y + dy * maxDisplacementScale, z + dz * maxDisplacementScale);
+    }
+  }
+  for (const {book} of scenes) {
+    const {min, max} = new T.Box3().setFromObject(book);
+    for (const x of [min.x, max.x]) {
+      for (const y of [min.y, max.y]) {
+        for (const z of [min.z, max.z]) include(x, y, z);
+      }
+    }
+  }
+  // The orbit camera stays level in roll, so its horizontal extent only depends on X and Z.
+  return {width: 2 * maxHorizontalRadius, height: 2 * maxRadius};
+}
+const orbitBounds = measureOrbitBounds();
+
 function draw(){
  let W=main.clientWidth,H=main.clientHeight,ratio=Math.min(devicePixelRatio||1,2);
  if(W<1||H<1)return;
@@ -77735,16 +77771,24 @@ function draw(){
  }
  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,W,H);
  renderer.setScissorTest(false);renderer.clear();renderer.setScissorTest(true);
- const mid=V(137,125,69),forward=V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
+ const mid=orbitCenter,forward=V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
  camera.position.copy(mid).addScaledVector(forward,1400);camera.up.set(-Math.sin(yaw)*Math.sin(pitch),Math.cos(pitch),-Math.cos(yaw)*Math.sin(pitch));camera.lookAt(mid);camera.updateMatrixWorld();
- const right=V().setFromMatrixColumn(camera.matrixWorld,0),up=V().setFromMatrixColumn(camera.matrixWorld,1);
- const span=v=>Math.abs(v.x)*(expanded()?306:274)+Math.abs(v.y)*250+Math.abs(v.z)*170;
  const mb=main.getBoundingClientRect();
  for(let tile of all('.tile')){
    const k=+tile.dataset.k,o=scenes[k],r=tile.getBoundingClientRect(),w=r.width,h=r.height,x=r.left-mb.left,y=r.top-mb.top;
    const small=w<480||h<310,top=four?39:small?42:65,bottom=shape()?12:small?34:46;
-   const sc=Math.min((w-(small?24:56))/span(right),Math.max(54,h-top-bottom)/span(up))*(small?.925:.94)*zoom,dy=(top-bottom)/2;
-   Object.assign(camera,{left:-w/(2*sc),right:w/(2*sc),top:(h/2+dy)/sc,bottom:(-h/2+dy)/sc});camera.updateProjectionMatrix();
+   const usableWidth = Math.max(1, w - (small ? 24 : 56));
+   const usableHeight = Math.max(1, h - top - bottom);
+   const baseScale = Math.min(usableWidth / orbitBounds.width, usableHeight / orbitBounds.height);
+   const pixelsPerMm = baseScale * zoom;
+   const dy = (top - bottom) / 2;
+   Object.assign(camera, {
+     left: -w / (2 * pixelsPerMm),
+     right: w / (2 * pixelsPerMm),
+     top: (h / 2 + dy) / pixelsPerMm,
+     bottom: (-h / 2 + dy) / pixelsPerMm,
+   });
+   camera.updateProjectionMatrix();
    o.ghost.children.forEach(l=>l.material.opacity=view===1||view===2?0:.65);
    o.shadow.visible=o.shadow2.visible=pitch>.03;
    renderer.setViewport(x,H-y-h,w,h);renderer.setScissor(x,H-y-h,w,h);renderer.render(o.scene,camera);
@@ -77839,7 +77883,7 @@ function go(i){
  setView(step===1||step===3?1:0);render();window.scrollTo(0,0);
 }
 function group(id,fn){all(id+' button').forEach((b,i)=>b.onclick=()=>fn(i))}
-group('#steps',go);group('#preset',setView);group('#mode',i=>{four=!!i;zoom=1;render()});
+group('#steps',go);group('#preset',setView);group('#mode',i=>{four=!!i;render()});
 group('#metric',i=>{mode=i?'stress':'disp';render()});
 group('#before',i=>{original=!i;render()});
 $('#next').onclick=()=>{if(step<3)go(step+1)};$('#prev').onclick=()=>go(step-1);
@@ -77847,7 +77891,11 @@ $('#back').onclick=()=>{$('#confirm').close();$('#choices button').focus()};
 $('#skip').onclick=()=>{$('#confirm').close();prediction=null;skipped=true;go(target)};
 
 $('#help').onclick=()=>$('#guide').showModal();
-$('#reset').onclick=()=>setView((step===1||step===3)&&!stress()?1:0);$('#minus').onclick=()=>scale(zoom/1.2);$('#plus').onclick=()=>scale(zoom*1.2);
+$('#reset').onclick=()=>{
+ zoom=1;
+ setView((step===1||step===3)&&!stress()?1:0);
+};
+$('#minus').onclick=()=>scale(zoom/1.2);$('#plus').onclick=()=>scale(zoom*1.2);
 amp.onchange=()=>{if(+amp.value>0)lastScale=amp.value;render()};outline.onchange=render;
 if(!document.fullscreenEnabled)$('#full').hidden=true;
 $('#full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){$('#full').hidden=true}};
