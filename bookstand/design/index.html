@@ -69,7 +69,7 @@ dialog{max-width:min(590px,94vw);max-height:85vh;border:1px solid #bbcbd4;border
 <dialog id="guide" aria-labelledby="guideTitle"><div class="dialog-head"><h2 id="guideTitle">教材の使い方</h2><button id="close">閉じる</button></div>
 <ol><li>設計1（基準）は、底板250 mm・側板250 mm・背板なしから始まります。設計2の底板の長さ、側板の高さ、背板の位置を変えてみましょう。背板位置の0%は最下段、100%は最上段です。机から背板下端までの高さが図に表示されます。</li>
 <li>「変形」で元の形と見比べ、「応力」で木目方向に引っ張られる所、押し縮められる所を探します。ドラッグ・矢印キーで回転、ピンチ・＋・−で拡大縮小できます。左右の視点と縮尺は連動します。</li>
-<li>「設計1を100」では、設計2の上端の変形量が80なら、基準の約8割です。「単位付き」に切り替えると、変形量と部材長さは mm、最大引張応力は MPa で表示します。「設計2を次の基準にする」を押すと、その時点の設計2が基準になり、次の案と比べられます。</li></ol>
+<li>「設計1を100」では、設計1の値を100%として表示します。上端の変形量が95%なら、設計1に比べて5%小さいことを表します。「単位付き」に切り替えると、変形量と部材長さは mm、最大引張応力は MPa で表示します。「設計2を次の基準にする」を押すと、その時点の設計2が基準になり、次の案と比べられます。</li></ol>
 <p>部材長さの合計は、底板の長さと左右の側板の高さを足した値です。背板を付けた場合は、その横の長さ（底板の長さ＋左右の板厚24 mm）も足します。</p>
 <details><summary>解析条件と予測精度</summary><p>本の質量は500 g、傾きは鉛直から15°です。本が側板を押す作用を、高さ214.84 mm、奥行方向144 mmにわたる水平力（合計0.42343 N）として表します。板厚は12 mm、奥行は150 mm、背板の高さは60 mmです。</p><p>木材の方向による硬さの違いを考慮し、机に接する下面の上下変位、下面全体の平均水平移動と水平面内の回転を拘束しました。この静解析では自重・底板への本の鉛直荷重・接触・摩擦を省略しています。</p><p>変形量と応力は最初の54設計の静解析で学習したモデルによる予測です。別の中間寸法20設計で、静解析との最大誤差は上端の横変位1.30%、最大引張応力1.59%、応力分布全体7.29%でした。20設計とも最大位置は右側板にあり、設計ごとに予測と静解析が同じ要素を示しました。ここで比べるのは一定荷重での弾性変形と応力です。</p><p>変形図は変位を板の表面に補間しています。応力の上限は標準寸法（底板・側板とも250 mm、背板なし）の最大引張応力で、全設計共通です。変形の倍率を変えても結果欄の数値は変わりません。</p></details></dialog>
 <script>const T={};(function(exports){/*The MIT License
@@ -78011,7 +78011,7 @@ function results(){
   for(const [key,unit,precision] of metricFormats){
     const value=design[key];
     const text=resultBasis==='first'
-      ? String(Math.round(100*value/baseline[key]))
+      ? Math.round(100*value/baseline[key])+'%'
       : value.toLocaleString('ja-JP',{minimumFractionDigits:precision,maximumFractionDigits:precision})+' '+unit;
     const output=$('#result-'+key);
     if(output.textContent!==text)output.textContent=text;
