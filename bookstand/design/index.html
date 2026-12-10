@@ -3,20 +3,35 @@
 <title>本立ての構造と強度｜設計と比較</title><style>*{box-sizing:border-box}
 :root{--ink:#172f39;--muted:#4f6571;--indigo:#444298;--line:#cfdbdf;--paper:#fff;--teal:#2b6564;--brown:#965a37;font:16px/1.5 "Yu Gothic UI","Hiragino Sans",Meiryo,sans-serif;color:var(--ink);background:#f1f5f6}
 body{margin:0}.wide{max-width:1440px;margin:auto;padding-inline:clamp(14px,2.7vw,42px)}h1,h2,h3,p{margin:0}button,select,input{font:inherit}button,select{border:1px solid #b7c5cd;border-radius:7px;background:white;color:var(--ink);min-height:38px;padding:5px 12px;font-weight:650}button{cursor:pointer}button:hover:enabled:not([aria-pressed=true]){background:#edf0f8}button[aria-pressed=true]{background:var(--indigo);border-color:var(--indigo);color:white}button:disabled{opacity:.48;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,.viewport:focus-visible,summary:focus-visible{outline:3px solid #c68222;outline-offset:3px}[hidden]{display:none!important}
-header{border-bottom:1px solid #c6d4da;background:var(--paper)}.header-inner,.identity,.dialog-head,.pane-title,.toolbar,.display-controls,.orientation,.result-head,.result-foot,.viewbar{display:flex;align-items:center}.header-inner{justify-content:space-between;min-height:61px}.identity{gap:13px}.logo{display:flex;align-items:flex-end;padding:0 2px 3px;gap:2px;width:29px;height:27px;border-bottom:3px solid var(--teal);transform:skewY(-5deg)}.logo i{width:5px;height:19px;background:var(--teal);border-radius:1px}.logo i:nth-child(2){height:23px}.logo i:nth-child(3){height:17px;transform:rotate(-14deg);margin-left:2px}h1{font-size:clamp(18px,1.7vw,25px);letter-spacing:.04em}.subtitle{padding-left:13px;border-left:1px solid var(--line);font-size:.87rem;color:var(--muted)}.help{display:flex;gap:6px;align-items:center}.help span{border:1.5px solid currentColor;border-radius:50%;width:17px;height:17px;text-align:center;font:700 13px/15px sans-serif}
+header{border-bottom:1px solid #c6d4da;background:var(--paper)}.header-inner,.identity,.dialog-head,.pane-title,.toolbar,.display-controls,.orientation,.result-head,.result-heading,.viewbar{display:flex;align-items:center}.header-inner{justify-content:space-between;min-height:61px}.identity{gap:13px}.logo{display:flex;align-items:flex-end;padding:0 2px 3px;gap:2px;width:29px;height:27px;border-bottom:3px solid var(--teal);transform:skewY(-5deg)}.logo i{width:5px;height:19px;background:var(--teal);border-radius:1px}.logo i:nth-child(2){height:23px}.logo i:nth-child(3){height:17px;transform:rotate(-14deg);margin-left:2px}h1{font-size:clamp(18px,1.7vw,25px);letter-spacing:.04em}.subtitle{padding-left:13px;border-left:1px solid var(--line);font-size:.87rem;color:var(--muted)}.help{display:flex;gap:6px;align-items:center}.help span{border:1.5px solid currentColor;border-radius:50%;width:17px;height:17px;text-align:center;font:700 13px/15px sans-serif}
 .intro{margin:18px 0 14px}.intro h2{font-size:clamp(20px,2.1vw,31px);letter-spacing:.025em;line-height:1.35}.intro p{font-size:.9rem;color:var(--muted);margin-top:4px}
-.workspace,.results{border:1px solid #c2cfd6;border-radius:12px;background:white;overflow:hidden}.toolbar,.viewbar{justify-content:space-between;padding:8px 15px;gap:10px;flex-wrap:wrap}.toolbar{border-bottom:1px solid var(--line)}.tabs,#views{display:inline-flex;gap:3px}.tabs button{min-width:68px}.display-controls,.orientation{gap:10px;flex-wrap:wrap}.display-controls label,.result-head label,.check{display:inline-flex;align-items:center;gap:6px;font-size:.86rem;font-weight:600}input[type=checkbox]{width:17px;height:17px;accent-color:var(--indigo)}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.pane{--case:var(--teal);min-width:0;display:flex;flex-direction:column}.pane .viewport{margin-top:auto}.baseline-values{margin:0}.baseline-values dd{margin:1px 0 0;color:var(--ink);font-size:1.08rem;font-weight:650;font-variant-numeric:tabular-nums}.pane+.pane{--case:var(--brown);border-left:1px solid #bfccd4}.pane-title{padding:9px 16px 5px;justify-content:space-between}.pane-title h3{font-size:1.04rem;display:flex;align-items:center;gap:8px;color:var(--case)}.pane-title h3:before{content:'';background:var(--case);height:16px;width:5px;border-radius:3px}
+.workspace,.results{border:1px solid #c2cfd6;border-radius:12px;background:white;overflow:hidden}.toolbar,.viewbar{justify-content:space-between;padding:8px 15px;gap:10px;flex-wrap:wrap}.toolbar{border-bottom:1px solid var(--line)}.tabs,#views{display:inline-flex;gap:3px}.tabs button{min-width:68px}.display-controls,.orientation{gap:10px;flex-wrap:wrap}.display-controls label,.check{display:inline-flex;align-items:center;gap:6px;font-size:.86rem;font-weight:600}input[type=checkbox]{width:17px;height:17px;accent-color:var(--indigo)}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.pane{--case:var(--teal);min-width:0;display:flex;flex-direction:column}.pane .viewport{margin-top:auto}.baseline-values{margin:0}.baseline-values dd{margin:1px 0 0;color:var(--ink);font-size:1.08rem;font-weight:650;font-variant-numeric:tabular-nums}.pane+.pane{--case:var(--brown);border-left:1px solid #bfccd4}.pane-title{padding:9px 16px 5px;justify-content:space-between}.pane-title h3{font-size:1.04rem;display:flex;align-items:center;gap:8px;color:var(--case)}.pane-title h3:before{content:'';background:var(--case);height:16px;width:5px;border-radius:3px}
 .params{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:0 16px 6px}.parameter{display:block;font-size:.77rem;color:var(--muted);font-weight:650;min-width:0}.parameter+.parameter{padding-left:10px;border-left:1px solid #e1e7e9}.value{display:block;white-space:nowrap;color:#586b76;font-size:.76rem}.value input{padding:0 2px;border:0;border-bottom:1px solid #adbdc5;max-width:80%;width:5ch;background:transparent;font-size:1.08rem;line-height:1.3;font-weight:650;font-variant-numeric:tabular-nums;color:var(--ink);appearance:textfield}.value input::-webkit-inner-spin-button{appearance:none}.placement .value input{width:6.8ch}.parameter input[type=range]{width:100%;margin:0;display:block;height:24px;accent-color:var(--case);cursor:pointer}.parameter.inactive{color:#73828a}.parameter.inactive .value{visibility:hidden}.parameter.inactive input[type=range]{opacity:.38;cursor:default}
 .viewport{height:clamp(245px,33vh,430px);position:relative;touch-action:none;cursor:grab;background-color:#f5f8f9;background-image:radial-gradient(#c8d7dc 1px,transparent 1px);background-size:19px 19px;user-select:none;overflow:hidden}.viewport:active{cursor:grabbing}.viewport canvas{width:100%;height:100%;display:block}.model-tag,.flat{position:absolute;top:8px;left:9px;pointer-events:none;padding:3px 8px;background:#fffffff0;border:1px solid #d4dee2;border-radius:5px;color:var(--case);font-size:.76rem;font-weight:650}.flat{right:8px;left:auto}.dot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:100%;background:#223643;box-shadow:0 0 0 2px white;pointer-events:none}.annotation:empty{display:none}.annotation{text-align:center;background:#f5f8f9;padding:2px 5px 6px;font-size:.77rem;font-weight:600;color:#3c5360}.viewbar{border-top:1px solid var(--line);padding-block:6px}.orientation{gap:5px}.orientation button{min-width:35px;padding-inline:8px;font-size:.83rem}#legend{font-size:.84rem;color:var(--muted);display:flex;align-items:center;gap:8px}#legend i{width:clamp(64px,7vw,128px);height:10px;border-radius:4px;background:linear-gradient(90deg,#214ba4,#81b1dd,#f5f4ed,#f3a65d,#a9341c)}
-.results{margin:12px 0 24px;padding:12px 17px}.result-head,.result-foot{justify-content:space-between;gap:10px;flex-wrap:wrap}.result-head h2,.dialog-head h2{font-size:1.16rem}table{border-collapse:collapse;width:100%;table-layout:fixed;margin:7px 0;font-size:.91rem;font-variant-numeric:tabular-nums}th,td{padding:5px 10px;border-bottom:1px solid #dce4e7;text-align:left}thead th{background:#f0f4f6}th:first-child{width:43%}tbody th{font-weight:550}.sample{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.one{background:var(--teal)}.two{background:var(--brown)}.cell{display:flex;align-items:center;gap:10px;justify-content:space-between}.track{height:5px;max-width:160px;flex:1;background:#e9eff0;border-radius:9px;overflow:hidden}.track i{height:100%;display:block;border-radius:inherit}.cell strong{white-space:nowrap;font-weight:650}.result-foot p{color:var(--muted);font-size:.84rem}.result-foot button{font-size:.82rem}
+.results{margin:12px 0 24px;padding:12px 17px}
+.result-head,.result-heading{gap:6px 12px;flex-wrap:wrap}
+#basis{margin-inline-start:auto}
+.result-head h2,.dialog-head h2{font-size:1.16rem}
+#basis button{font-size:.86rem;min-height:44px}
+#metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0 0;padding-block:10px 0;border-top:1px solid var(--line)}
+#metrics>div{padding-inline:clamp(10px,1.6vw,22px)}
+#metrics>div+div{border-inline-start:1px solid var(--line)}
+#metrics dt{font-size:.9rem;font-weight:600}
+#metrics dd{margin:2px 0 0;color:var(--brown);font-size:clamp(1.22rem,2vw,1.7rem);font-weight:700;line-height:1.35;font-variant-numeric:tabular-nums}
+#copy-status{font-size:.84rem;color:var(--muted)}
+#copy-status:not(:empty){margin-top:6px}
+#copy{font-size:.82rem}
 dialog{max-width:min(590px,94vw);max-height:85vh;border:1px solid #bbcbd4;border-radius:12px;padding:20px;color:var(--ink)}dialog::backdrop{background:#182d3c80}.dialog-head{justify-content:space-between}dialog ol{padding-left:1.55em}dialog li,dialog p{margin:9px 0}dialog summary{font-weight:650;cursor:pointer}
 @media(min-width:850px) and (max-height:760px){.intro{margin:10px 0}.viewport{height:clamp(215px,30vh,255px)}.header-inner{min-height:51px}.params{padding-bottom:2px}.results{margin-top:8px}}
-@media(max-width:920px){.wide{padding-inline:12px}.toolbar,.viewbar{padding-inline:9px}.params{padding-inline:9px;gap:6px}.pane-title{padding-inline:10px}.parameter+.parameter{padding-left:6px}.orientation button{min-width:40px}.display-controls{gap:6px}.intro{margin:12px 0}.results{padding:10px}.viewbar{row-gap:4px}.cell{gap:5px}}
+@media(max-width:920px){.wide{padding-inline:12px}.toolbar,.viewbar{padding-inline:9px}.params{padding-inline:9px;gap:6px}.pane-title{padding-inline:10px}.parameter+.parameter{padding-left:6px}.orientation button{min-width:40px}.display-controls{gap:6px}.intro{margin:12px 0}.results{padding:10px}.viewbar{row-gap:4px}}
 @media(pointer:coarse){button,select{min-height:44px}input[type=range]{min-height:32px}}
-@media(max-width:650px){.wide{padding-inline:8px}.subtitle{display:none}.header-inner{min-height:50px}.intro h2{font-size:20px}.toolbar,.viewbar{justify-content:center}.pair{grid-template-columns:1fr}.pane+.pane{border-left:0;border-top:1px solid var(--line)}.viewport{height:clamp(220px,54vw,280px)}.params{gap:12px}.result-head{align-items:flex-start}.result-head select{max-width:200px}.orientation{justify-content:center}th,td{padding:5px 4px}.cell{flex-wrap:wrap}.track{min-width:20px}th:first-child{width:39%}.display-controls label{font-size:.78rem}.result-head label{font-size:.8rem}.sample{margin-right:4px}}
-
-
-.cell{display:grid;grid-template-columns:minmax(0,1fr) 4ch}.cell strong{text-align:right}.track{width:100%}table.physical .cell{grid-template-columns:minmax(0,1fr) 8.8em}@media(max-width:650px){table.physical .cell{display:block}table.physical .track{display:none}}
+@media(max-width:650px){.wide{padding-inline:8px}.subtitle{display:none}.header-inner{min-height:50px}.intro h2{font-size:20px}.toolbar,.viewbar{justify-content:center}.pair{grid-template-columns:1fr}.pane+.pane{border-left:0;border-top:1px solid var(--line)}.viewport{height:clamp(220px,54vw,280px)}.params{gap:12px}.orientation{justify-content:center}.display-controls label{font-size:.78rem}}
+@media(max-width:650px), (orientation:portrait) and (max-width:1100px){
+  #metrics{grid-template-columns:1fr;padding:0}
+  #metrics>div{display:flex;align-items:baseline;justify-content:space-between;gap:6px 14px;padding:7px 3px}
+  #metrics>div+div{border-inline-start:0;border-top:1px solid #e3eaec}
+  #metrics dd{flex:none;margin:0;text-align:right}
+}
 </style></head>
 <body><header><div class="wide header-inner"><div class="identity"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><h1>本立ての構造と強度</h1><span class="subtitle">設計と比較</span></div><button class="help" id="help"><span aria-hidden="true">?</span>使い方</button></div></header>
 <main class="wide"><div class="intro"><h2 id="prompt">背板の位置を変えると、変形はどう変わる？</h2></div>
@@ -37,16 +52,26 @@ dialog{max-width:min(590px,94vw);max-height:85vh;border:1px solid #bbcbd4;border
 </template>
 <template id="card"><section class="pane"><div class="viewport" tabindex="0"><canvas aria-hidden="true"></canvas><span class="model-tag"></span><span class="flat" hidden>正面表示</span><span class="dot" hidden></span></div><p class="annotation"></p></section></template>
 <div class="viewbar"><div id="legend"></div><div class="orientation"><div id="views" role="group" aria-label="見る方向"><button data-view="angle">斜め</button><button data-view="front">正面</button><button data-view="rear">背面</button></div><button id="minus" aria-label="縮小">−</button><button id="plus" aria-label="拡大">＋</button><button id="reset">視点を戻す</button></div></div></section>
-<section class="results"><div class="result-head"><h2>設計の比較</h2><label>結果の表示 <select id="basis"><option value="first">設計1（基準）を100</option><option value="units">単位付きの値</option><option value="reference">標準寸法・背板なしを100</option></select></label></div>
-<table><thead><tr><th scope="col">比べる項目</th><th scope="col"><i class="sample one"></i>設計1（基準）</th><th scope="col"><i class="sample two"></i>設計2</th></tr></thead><tbody id="metrics"></tbody></table>
-<div class="result-foot"><p id="interpret" aria-live="polite"></p><button id="copy">設計2を次の基準にする</button></div></section>
+<section class="results" aria-labelledby="result-title">
+<div class="result-head"><div class="result-heading"><h2 id="result-title">設計2の結果</h2>
+<button type="button" id="copy">設計2を次の基準にする</button></div>
+<div class="tabs" id="basis" role="group" aria-label="結果の表示">
+<button type="button" data-basis="first" aria-pressed="true">設計1を100</button>
+<button type="button" data-basis="units" aria-pressed="false">単位付き</button>
+</div></div>
+<dl id="metrics" aria-live="polite" aria-atomic="true">
+<div><dt>右側板上端の横方向の変形量</dt><dd id="result-upper"></dd></div>
+<div><dt>木目方向の最大引張応力</dt><dd id="result-peak"></dd></div>
+<div><dt>部材長さの合計</dt><dd id="result-totalLength"></dd></div>
+</dl>
+<p id="copy-status" role="status"></p></section>
 </main>
 <dialog id="guide" aria-labelledby="guideTitle"><div class="dialog-head"><h2 id="guideTitle">教材の使い方</h2><button id="close">閉じる</button></div>
 <ol><li>設計1（基準）は、底板250 mm・側板250 mm・背板なしから始まります。設計2の底板の長さ、側板の高さ、背板の位置を変えてみましょう。背板位置の0%は最下段、100%は最上段です。机から背板下端までの高さが図に表示されます。</li>
 <li>「変形」で元の形と見比べ、「応力」で木目方向に引っ張られる所、押し縮められる所を探します。ドラッグ・矢印キーで回転、ピンチ・＋・−で拡大縮小できます。左右の視点と縮尺は連動します。</li>
-<li>「設計1（基準）を100」では、設計2の上端の変形量が80なら、基準の約8割です。「設計2を次の基準にする」を押すと、その時点の設計2が基準になり、次の案と比べられます。</li></ol>
+<li>「設計1を100」では、設計2の上端の変形量が80なら、基準の約8割です。「単位付き」に切り替えると、変形量と部材長さは mm、最大引張応力は MPa で表示します。「設計2を次の基準にする」を押すと、その時点の設計2が基準になり、次の案と比べられます。</li></ol>
 <p>部材長さの合計は、底板の長さと左右の側板の高さを足した値です。背板を付けた場合は、その横の長さ（底板の長さ＋左右の板厚24 mm）も足します。</p>
-<details><summary>解析条件と予測精度</summary><p>本の質量は500 g、傾きは鉛直から15°です。本が側板を押す作用を、高さ214.84 mm、奥行方向144 mmにわたる水平力（合計0.42343 N）として表します。板厚は12 mm、奥行は150 mm、背板の高さは60 mmです。</p><p>木材の方向による硬さの違いを考慮し、机に接する下面の上下変位、下面全体の平均水平移動と水平面内の回転を拘束しました。この静解析では自重・底板への本の鉛直荷重・接触・摩擦を省略しています。</p><p>変形量と応力は最初の54設計の静解析で学習したモデルによる予測です。別の中間寸法20設計で、静解析との最大誤差は上端の横変位1.30%、最大引張応力1.59%、応力分布全体7.29%でした。20設計とも最大位置は右側板にあり、設計ごとに予測と静解析が同じ要素を示しました。ここで比べるのは一定荷重での弾性変形と応力です。</p><p>変形図は変位を板の表面に補間しています。応力の上限は標準寸法（底板・側板とも250 mm、背板なし）の最大引張応力で、全設計共通です。変形の倍率を変えても表の数値は変わりません。</p></details></dialog>
+<details><summary>解析条件と予測精度</summary><p>本の質量は500 g、傾きは鉛直から15°です。本が側板を押す作用を、高さ214.84 mm、奥行方向144 mmにわたる水平力（合計0.42343 N）として表します。板厚は12 mm、奥行は150 mm、背板の高さは60 mmです。</p><p>木材の方向による硬さの違いを考慮し、机に接する下面の上下変位、下面全体の平均水平移動と水平面内の回転を拘束しました。この静解析では自重・底板への本の鉛直荷重・接触・摩擦を省略しています。</p><p>変形量と応力は最初の54設計の静解析で学習したモデルによる予測です。別の中間寸法20設計で、静解析との最大誤差は上端の横変位1.30%、最大引張応力1.59%、応力分布全体7.29%でした。20設計とも最大位置は右側板にあり、設計ごとに予測と静解析が同じ要素を示しました。ここで比べるのは一定荷重での弾性変形と応力です。</p><p>変形図は変位を板の表面に補間しています。応力の上限は標準寸法（底板・側板とも250 mm、背板なし）の最大引張応力で、全設計共通です。変形の倍率を変えても結果欄の数値は変わりません。</p></details></dialog>
 <script>const T={};(function(exports){/*The MIT License
 
 Copyright © 2010-2025 three.js authors
@@ -77875,7 +77900,8 @@ function drawPane(pane,px,mode){
 </script><script>const $=s=>document.querySelector(s);
 const panes=[];
 const cache=new Map();
-let mode='disp',view='angle',yaw=-.56,pitch=.28,zoom=1,frame=0,pending=0;
+let mode='disp',view='angle',yaw=-.56,pitch=.28,zoom=1,frame=0;
+let designUpdatePending=false;
 const modeControls=$('#mode'),viewControls=$('#views');
 const geoNames={w:'底板の長さ',h:'側板の高さ',pos:'背板の相対位置'};
 const format=(n,d=2)=>new Intl.NumberFormat('ja-JP',{maximumFractionDigits:d}).format(n);
@@ -77890,7 +77916,11 @@ function setView(v){
 }
 function queue(){
   if(frame)return;
-  frame=requestAnimationFrame(()=>{frame=0;if(panes.length!==2||panes.some(p=>!p.result))return;
+  frame=requestAnimationFrame(()=>{
+    // Apply the latest slider values and draw their model in this same frame.
+    if(designUpdatePending)updateModels();
+    frame=0;
+    if(panes.length!==2||panes.some(p=>!p.result))return;
     const px=zoom*Math.min(...panes.map(p=>Math.min((p.viewport.clientWidth-28)/421,(p.viewport.clientHeight-30)/336)));
     for(const pane of panes)drawPane(pane,px,mode);
     $('#minus').disabled=zoom<=.6;$('#plus').disabled=zoom>=2.6;
@@ -77907,11 +77937,17 @@ function updateKnobs(p){
 }
 function changed(p,immediate){
   updateKnobs(p);
-  p.el.setAttribute('aria-busy','true');clearTimeout(pending);
-  if(immediate)updateModels();else pending=setTimeout(updateModels,95);
+  $('#copy-status').textContent='';
+  p.el.setAttribute('aria-busy','true');
+  if(immediate){
+    updateModels();
+  }else{
+    designUpdatePending=true;
+    queue();
+  }
 }
 function updateModels(){
-  clearTimeout(pending);
+  designUpdatePending=false;
   for(const p of panes){
     const d=geometryKey(p.state),k=d.join('/');
     if(k!==p.key){
@@ -77930,7 +77966,7 @@ function updateModels(){
     p.el.querySelector('.model-tag').textContent=p.state.back?'背板下端 '+format(bottom(d),3)+' mm':'背板なし';
     p.el.removeAttribute('aria-busy');
   }
-  refresh();
+  results();refresh();
 }
 function bindDesignControls(p,name){
   const el=p.el;
@@ -77964,30 +78000,22 @@ function makePane(i){
   if(!isBaseline)bindDesignControls(p,name);
   makeView(p);if(p.renderer)bind(viewport);new ResizeObserver(queue).observe(viewport);return p;
 }
-const metrics=[
-  ['upper','右側板上端の横方向の変形量','mm',6],
-  ['peak','木目方向の最大引張応力','MPa',5],
-  ['totalLength','部材長さの合計','mm',0]
+let resultBasis='first';
+const metricFormats=[
+  ['upper','mm',6],
+  ['peak','MPa',5],
+  ['totalLength','mm',0]
 ];
 function results(){
-  const [a,b]=panes.map(p=>p.result),basis=$('#basis').value;
-  const table=$('#metrics');table.replaceChildren();
-  table.closest('table').classList.toggle('physical',basis==='units');
-  const scaleMax=Math.max(100,...metrics.flatMap(([k])=>[a[k],b[k]].map(v=>100*v/(basis==='reference'?fitted.reference[k]:a[k]))));
-  for(const [k,label,unit,precision] of metrics){
-    const tr=table.insertRow(),th=document.createElement('th');th.scope='row';th.textContent=label;tr.append(th);
-    const raw=[a[k],b[k]],ratio=raw.map(v=>100*v/(basis==='reference'?fitted.reference[k]:a[k]));
-    const text=raw.map((v,i)=>basis==='units'?v.toLocaleString('ja-JP',{minimumFractionDigits:precision,maximumFractionDigits:precision})+' '+unit:String(Math.round(ratio[i])));
-    for(let i=0;i<2;i++){
-      const cell=tr.insertCell();cell.innerHTML='<div class="cell"><span aria-hidden="true" class="track"><i class="'+(i?'two':'one')+'"></i></span><strong></strong></div>';
-      cell.querySelector('i').style.width=(basis==='units'?100*raw[i]/Math.max(...raw):100*ratio[i]/scaleMax)+'%';
-      cell.querySelector('strong').textContent=text[i];
-    }
+  const baseline=panes[0].result, design=panes[1].result;
+  for(const [key,unit,precision] of metricFormats){
+    const value=design[key];
+    const text=resultBasis==='first'
+      ? String(Math.round(100*value/baseline[key]))
+      : value.toLocaleString('ja-JP',{minimumFractionDigits:precision,maximumFractionDigits:precision})+' '+unit;
+    const output=$('#result-'+key);
+    if(output.textContent!==text)output.textContent=text;
   }
-  const k=mode==='stress'?'peak':'upper',which=k==='peak'?'最大引張応力':'上端の変形量';
-  const pct=Math.round(100*b[k]/a[k]);
-  $('#interpret').textContent=basis==='reference'?'標準寸法は底板250 mm・側板250 mm・背板なしです。項目ごとにその値を100とします。':
-      basis==='units'?'変形量と部材長さはmm、最大引張応力はMPaで表示します。':which+'は、設計1（基準）を100とすると設計2は'+pct+'です。';
 }
 function refresh(){
   pressed(modeControls,'mode',mode);
@@ -77999,14 +78027,24 @@ function refresh(){
     applyAppearance(p,mode,f,$('#ghost').checked);
     p.el.querySelector('.annotation').textContent=mode==='stress'?'● 最大引張応力の位置（'+boardNames[p.result.peakBoard]+'）':'';
   }
-  results();queue();
+  queue();
 }
 for(let i=0;i<2;i++)panes.push(makePane(i));
 if(panes.every(p=>!p.renderer)){for(const b of viewControls.children)b.disabled=true;}
 for(const b of modeControls.children)b.onclick=()=>{mode=b.dataset.mode;refresh();};
 for(const b of viewControls.children)b.onclick=()=>setView(b.dataset.view);
-$('#amp').onchange=$('#ghost').onchange=refresh;$('#basis').onchange=results;
-$('#copy').onclick=()=>{Object.assign(panes[0].state,panes[1].state);updateModels();};
+$('#amp').onchange=$('#ghost').onchange=refresh;
+const basisControls=$('#basis');
+for(const button of basisControls.children)button.onclick=()=>{
+  resultBasis=button.dataset.basis;
+  pressed(basisControls,'basis',resultBasis);
+  results();
+};
+$('#copy').onclick=()=>{
+  Object.assign(panes[0].state,panes[1].state);
+  updateModels();
+  $('#copy-status').textContent='設計2を設計1（基準）にコピーしました。';
+};
 $('#minus').onclick=()=>scale(zoom/1.2);$('#plus').onclick=()=>scale(zoom*1.2);
 $('#reset').onclick=()=>{zoom=1;setView(panes.every(p=>!p.renderer)?'front':'angle');};
 $('#help').onclick=()=>$('#guide').showModal();$('#close').onclick=()=>$('#guide').close();
