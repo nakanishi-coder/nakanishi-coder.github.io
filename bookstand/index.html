@@ -44,9 +44,8 @@ footer{min-height:clamp(76px,11vh,110px);border-top:1px solid var(--line);paddin
 #choices{gap:12px}#choices button{min-width:clamp(120px,12.7vw,218px);font-size:1.1rem;min-height:48px}
 #next{min-width:clamp(188px,21vw,324px);font-size:1.2rem;min-height:52px;gap:14px}#prev{min-height:46px}#tip{font-size:1rem;gap:8px;justify-content:center;color:#375262;font-weight:600}
 #chart{flex:none;width:clamp(282px,25vw,410px);background:white;border-left:1px solid var(--line);padding:20px;overflow:auto;display:flex;flex-direction:column;justify-content:safe center;gap:14px}
-#chart h3{font-size:1.08rem}#chart p,.fine{font-size:.88rem;color:var(--muted)}.barrow{background:white;display:grid;gap:6px}
+#chart h3{font-size:1.08rem}#chart p,.fine{font-size:.88rem;color:var(--muted)}
 .barhead{display:flex;align-items:center;gap:8px;font-size:.97rem;font-weight:650}.barhead strong{margin-left:auto;font-variant-numeric:tabular-nums}
-.track{background:#eff3f5;border-radius:4px;overflow:hidden;height:12px}.track>div{height:100%;background:var(--clr);border-radius:4px}.barrow small{text-align:right;font-size:.83rem;color:#405c64}
 .compare-four main{container:compare-models / size}
 .comparison-caption{position:absolute;inset:0 0 auto;z-index:3;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 4px;padding:5px 6px 0;pointer-events:none}
 .comparison-caption :is(.tag,.notes){position:static}
@@ -65,7 +64,7 @@ dialog::backdrop{background:#132e3e77}dialog h2{margin-bottom:14px;font-size:1.4
 @media(max-width:1100px){:root{--pad:16px}nav{gap:6px}nav button{min-width:76px;padding:6px 11px}.utility{gap:4px}#help{padding:5px 10px}#question{padding:10px var(--pad)}#options{gap:10px}.camera{padding:10px;gap:12px}#choices{gap:7px}#choices button{min-width:100px;padding:6px 12px}#next{min-width:160px}.tag{font-size:1.1rem}#tip{font-size:.9rem}#chart{width:255px;padding:13px;gap:9px}}
 @media(max-height:750px){header{height:58px}#question{min-height:54px;padding-block:7px}#question svg{width:32px}#ask{font-size:20px}.camera{padding:7px}.camera button,nav button{min-height:36px}footer{min-height:62px;padding-block:8px}#next,#prev,#choices button{min-height:42px}#options{padding-block:5px}.tag{top:8px}#chart{gap:8px;padding:12px}}
 @media(max-width:900px){#help span,#full{display:none}#help{border:none}header{gap:8px}h1{font-size:19px}.brand{gap:6px}nav button{font-size:.96rem;min-width:66px;padding:6px 9px;gap:5px}#predict{gap:8px}#predict b{font-size:1rem;padding-right:10px}#choices button{min-width:88px;font-size:1rem;padding-inline:9px}#next{min-width:145px;font-size:1.03rem;gap:7px}footer{gap:9px}#tip{font-size:.86rem}#legend{font-size:.85rem;gap:6px}#chart{width:220px}.notes span{font-size:.87rem}#condition{font-size:.8rem}}
-@media(max-width:740px){:root{--pad:12px}body{min-height:760px}header{height:auto;min-height:86px;flex-wrap:wrap;padding-block:7px;gap:5px}.logo{width:29px}nav{width:100%;order:3;gap:5px}nav button{flex:1;min-height:36px;padding:5px;font-size:14px;min-width:0}nav button:first-child{flex:1.45}#help{padding:2px 5px;min-height:32px}#help span{display:inline;font-size:.9rem}#question{padding:8px 12px;gap:8px;min-height:55px}#question svg{width:29px}#ask{font-size:16px;line-height:1.45}#options{padding:5px;gap:5px;font-size:.85rem}#options button,#options select{min-height:33px;padding:3px 7px}#ghost{font-size:12px}.camera{gap:7px;padding:7px 4px}.camera button{min-height:35px;min-width:33px;padding:5px 10px;font-size:14px}.camera .zoom button{font-size:18px}.camera .sep{display:none}#reset span{display:none}#work{flex-direction:column}#chart{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;padding:10px 12px;border-left:0;border-top:1px solid var(--line)}#chart h3,#chart p{grid-column:1/-1;font-size:13px}.track{height:7px}.barhead,.barrow small{font-size:12px}.barrow{gap:3px}#legend{font-size:12px;gap:4px;padding:6px 3px 0}#legend i{width:76px}#legend b{margin:0}#panels:not(.four){grid-template-columns:1fr}#panels:not(.four) .tile:nth-child(2){border-left:0;border-top:1px solid #ccd6dc}#sync{display:none}.tag,#panels.four .tag{font-size:13px;top:5px;left:7px;padding:2px 5px 2px 3px;gap:4px}.tag select{min-height:24px;padding:1px}.notes span,#panels.four .notes span{font-size:12px;padding:1px 4px}.notes{bottom:3px}footer{padding:8px 12px;flex-wrap:wrap;min-height:unset;gap:7px}#predict{width:100%;justify-content:center;flex-wrap:wrap}#predict b{display:none}#choices{width:100%;gap:6px}#choices button{flex:1;min-width:0;font-size:14px;min-height:37px;padding:5px 7px}#tip{order:-1;width:100%;font-size:12px}#next,#prev{min-height:39px;padding:5px 13px}#next{margin-left:auto}body[data-step="4"]{min-height:905px}body[data-step="2"],body[data-step="3"]{min-height:830px}dialog{padding:20px}.actions button{font-size:14px;padding:5px 10px}}
+@media(max-width:740px){:root{--pad:12px}body{min-height:760px}header{height:auto;min-height:86px;flex-wrap:wrap;padding-block:7px;gap:5px}.logo{width:29px}nav{width:100%;order:3;gap:5px}nav button{flex:1;min-height:36px;padding:5px;font-size:14px;min-width:0}nav button:first-child{flex:1.45}#help{padding:2px 5px;min-height:32px}#help span{display:inline;font-size:.9rem}#question{padding:8px 12px;gap:8px;min-height:55px}#question svg{width:29px}#ask{font-size:16px;line-height:1.45}#options{padding:5px;gap:5px;font-size:.85rem}#options button,#options select{min-height:33px;padding:3px 7px}#ghost{font-size:12px}.camera{gap:7px;padding:7px 4px}.camera button{min-height:35px;min-width:33px;padding:5px 10px;font-size:14px}.camera .zoom button{font-size:18px}.camera .sep{display:none}#reset span{display:none}#work{flex-direction:column}#chart{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;padding:10px 12px;border-left:0;border-top:1px solid var(--line)}#chart h3,#chart p{grid-column:1/-1;font-size:13px}.barhead{font-size:12px}#legend{font-size:12px;gap:4px;padding:6px 3px 0}#legend i{width:76px}#legend b{margin:0}#panels:not(.four){grid-template-columns:1fr}#panels:not(.four) .tile:nth-child(2){border-left:0;border-top:1px solid #ccd6dc}#sync{display:none}.tag,#panels.four .tag{font-size:13px;top:5px;left:7px;padding:2px 5px 2px 3px;gap:4px}.tag select{min-height:24px;padding:1px}.notes span,#panels.four .notes span{font-size:12px;padding:1px 4px}.notes{bottom:3px}footer{padding:8px 12px;flex-wrap:wrap;min-height:unset;gap:7px}#predict{width:100%;justify-content:center;flex-wrap:wrap}#predict b{display:none}#choices{width:100%;gap:6px}#choices button{flex:1;min-width:0;font-size:14px;min-height:37px;padding:5px 7px}#tip{order:-1;width:100%;font-size:12px}#next,#prev{min-height:39px;padding:5px 13px}#next{margin-left:auto}body[data-step="4"]{min-height:905px}body[data-step="2"],body[data-step="3"]{min-height:830px}dialog{padding:20px}.actions button{font-size:14px;padding:5px 10px}}
 @media(max-width:380px){.camera button{padding:4px 7px}#legend b{width:100%;text-align:center}#choices button{font-size:13px}nav button{font-size:13px}}
 body[data-step="4"] #tip{flex:1}
 @media(min-width:741px){body[data-step="4"] footer::after{content:"";width:92px}}
@@ -109,7 +108,7 @@ body:is([data-step="2"], [data-step="3"], [data-step="4"]) #tip span {font-weigh
 #intro-views button {font-size:.95rem;padding:6px 12px}
 #intro-observation {border-top:1px solid var(--line);padding-top:12px}
 #panels.intro {grid-template-columns:1fr}
-body[data-step="0"] #tip {justify-content:flex-start}
+body[data-step="0"] #tip {justify-content:flex-start;white-space:pre-line}
 @media(max-width:740px) {
   #intro-study {flex:none;width:100%;border-left:0;border-top:1px solid var(--line);padding:10px 14px;gap:6px}
   #intro-study h3 {font-size:1.05rem}
@@ -123,8 +122,7 @@ body[data-step="0"] #tip {justify-content:flex-start}
 
 .reading-setting {display:flex; align-items:center; gap:.6em; font-size:.9rem; color:var(--muted)}
 .reading-setting select {min-width:0; flex:1; color:var(--ink); padding:4px 8px; background:white}
-#bars {display:grid; gap:clamp(10px,2vh,20px)}
-#baseline {line-height:1.55}
+#bars {display:grid;gap:clamp(10px,2vh,20px);margin:0;padding:0;list-style:none}
 #comparison-reading {border-top:1px solid var(--line); padding-top:8px}
 @media(max-width:740px) {
  #chart .reading-setting, #bars {grid-column:1/-1}
@@ -133,7 +131,7 @@ body[data-step="0"] #tip {justify-content:flex-start}
  #bars {grid-template-columns:1fr 1fr; gap:8px 16px}
 }
 
-/* Keep the models and their bars in the same A–D order on a landscape screen. */
+/* Keep the models and their results in the same A–D order on a landscape screen. */
 @media (min-width:741px) and (min-aspect-ratio:6/5) {
   .compare-four #work{flex-direction:column}
   .compare-four #space{min-height:0}
@@ -147,12 +145,10 @@ body[data-step="0"] #tip {justify-content:flex-start}
   .compare-four .reading-setting{grid-area:1/8/2/13;justify-self:end}
   .compare-four .reading-setting select{min-height:32px;padding-block:2px}
   .compare-four #bars{grid-area:2/1/3/13;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-  .compare-four .barrow{gap:3px}
-  .compare-four .track{height:8px}
+  .compare-four .barhead strong{margin-left:.4em}
   .compare-four #chart p{align-self:start;font-size:.84rem;line-height:1.4}
-  .compare-four #baseline{grid-area:3/1/4/6}
-  .compare-four #comparison-reading{grid-area:3/6/4/10;border:0;padding:0}
-  .compare-four #comparison-prediction{grid-area:3/10/4/13}
+  .compare-four #chart p{grid-column:span 6}
+  .compare-four #comparison-reading{border:0;padding:0}
 }
 @media (min-width:1000px) and (min-aspect-ratio:6/5) {
   .compare-four #space{display:grid;grid-template: minmax(0,1fr) auto / auto auto}
@@ -200,22 +196,22 @@ body[data-step="0"] #tip {justify-content:flex-start}
 <aside hidden id="chart" aria-label="4種類の比較">
   <h3 id="measurement-title"></h3>
   <label class="reading-setting">表示<select id="reading">
-    <option value="relative">背板なしを100</option>
+    <option value="relative">背板なしを100％</option>
     <option value="units">単位付きの値</option>
   </select></label>
-  <p id="baseline"></p><div id="bars"></div><p id="comparison-reading"></p><p id="comparison-prediction" hidden></p>
+  <ul id="bars" aria-label="AからDの比較結果"></ul><p id="comparison-reading" hidden>4種類とも同じ重さの本を、同じ角度で立てかけています。</p><p id="comparison-prediction" hidden></p>
 </aside></div>
 <footer><button id="prev" hidden><svg viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></svg>前へ</button><div id="predict"><b>予想を選ぼう</b><div id="choices" class="group"></div></div>
 <div id="tip" aria-live="polite" aria-atomic="true"></div><button id="next" class="primary"><span>変形を調べる</span><svg viewBox="0 0 24 24"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button></footer>
 <dialog id="guide"><form method="dialog"><button class="close" aria-label="閉じる">×</button></form><h2>使い方</h2>
 <p>机に置いた本立てに、500 gの本を右に15°傾けて立てかけます。変えるのは背板の位置や枚数です。</p>
-<p><b>導入</b>　背板なしの本立てで「板の変形」と「応力」を切り替えます。破線は元の形、紫の線は本と板が接する位置です。</p>
+<p><b>導入</b>　まず背板なしの本立てを見て、右側板が変形する向きと、強く引っ張られそうな位置を予想します。「変形を確かめる」「応力を確かめる」の順に図と予想を見比べ、背板をどこに付けたいか考えます。</p>
 <ol><li><b>形を観察</b>　背面から背板の位置を確認し、予想を選びます。モデル名を押すと、比べる組を変えられます。</li>
 <li><b>変形</b>　木目を残した板に元の形を破線で重ね、右側板の上端中央に注目します。画面の下には、どちらの変形量が大きいかと、背板なしのAの変形量を100としたときのそれぞれの値を表示します。倍率を変えても計算値は同じです。</li>
 <li><b>応力</b>　変形した板の上で、木目方向の引張応力と圧縮応力の分布を色で調べます。●がどの板にあるか、回して確かめよう。画面下では、背板なしの最大引張応力を100として比べます。「変形なし」を選ぶと元の形に同じ応力分布を表示します。色だけで壊れるかどうかは決まりません。</li>
-<li><b>比較</b>　「変形」と「応力」を切り替えると、グラフと画面下の説明が変わります。画面下では、背板なしのAを100として4種類を比べます。2種類の表示に切り替えると、同じ視点のまま木目と応力の色を見比べられます。</li></ol>
-<h3>数値を比べる</h3><p>「比較」では、背板なしのAを100として、ほかの本立ての値を整数で示します。たとえば38なら、Aの約38％です。「単位付きの値」にすると、横方向の変形量は mm、応力は MPa で読めます。</p><h3>視点の操作</h3><p>ドラッグまたは矢印キーで回転します。指2本を広げる・つまむ、ホイール、＋と−で拡大・縮小します。すべてのモデルの視点が連動します。</p>
-<details><summary>色と数値の読み方</summary><p>倍率は板の形にだけかかります。元の形を示す破線と板の輪郭を見比べて、変形の向きを確かめます。変形の●は右側板上端の中央です。比較するのは、この点での横方向の変形量です。応力の色は木目方向の応力の変化を示し、●は木材全体で引張応力の増加が最も大きい要素の中心です。最終時刻（100 ms）の本あり・本なしの差を、側板、底板、背板のすべての要素で調べます。接合部付近の最大値は計算の分割の細かさにも左右されます。応力は、材料の中の小さな断面で、単位面積あたりに伝わる力を表します。ここでは木目に沿った引張と圧縮を見ます。MPa（メガパスカル）は応力の単位です。色の目盛りは4種類で共通です。背板なしの最大引張応力を100とすると、100以上は最も濃い赤、−100以下は最も濃い青で示します。グラフでは100を超える値もそのまま読めます。比較の100は、項目ごとに背板なしの値を基準にしたものです。</p><p>OpenCourantで事前に計算した本ありと本なしの差を表示します。板厚12 mmを4分割し、木材の向きによる性質の違い、机との接触と摩擦（摩擦係数0.4）を考慮しています。値はモデル上の目安です。</p></details>
+<li><b>比較</b>　「変形」と「応力」を切り替えると、結果の一覧と画面下の説明が変わります。画面下では、背板なしのAを100％として4種類を比べます。2種類の表示に切り替えると、同じ視点のまま木目と応力の色を見比べられます。</li></ol>
+<h3>数値を比べる</h3><p>「比較」では、背板なしのAを100％として、各本立ての結果を百分率で示します。たとえば38％なら、Aの4割弱です。「単位付きの値」にすると、横方向の変形量は mm、応力は MPa で読めます。</p><h3>視点の操作</h3><p>ドラッグまたは矢印キーで回転します。指2本を広げる・つまむ、ホイール、＋と−で拡大・縮小します。すべてのモデルの視点が連動します。</p>
+<details><summary>色と数値の読み方</summary><p>倍率は板の形にだけかかります。元の形を示す破線と板の輪郭を見比べて、変形の向きを確かめます。変形の●は右側板上端の中央です。比較するのは、この点での横方向の変形量です。応力の色は木目方向の応力の変化を示し、●は木材全体で引張応力の増加が最も大きい要素の中心です。最終時刻（100 ms）の本あり・本なしの差を、側板、底板、背板のすべての要素で調べます。接合部付近の最大値は計算の分割の細かさにも左右されます。応力は、材料の中の小さな断面で、単位面積あたりに伝わる力を表します。ここでは木目に沿った引張と圧縮を見ます。MPa（メガパスカル）は応力の単位です。色の目盛りは4種類で共通です。背板なしの最大引張応力を100とすると、100以上は最も濃い赤、−100以下は最も濃い青で示します。一覧では100％を超える値もそのまま読めます。比較の100％は、項目ごとに背板なしの値を基準にしたものです。</p><p>OpenCourantで事前に計算した本ありと本なしの差を表示します。板厚12 mmを4分割し、木材の向きによる性質の違い、机との接触と摩擦（摩擦係数0.4）を考慮しています。値はモデル上の目安です。</p></details>
 <p class="fine">選んだ予想は、ページを再読み込みすると消えます。</p></dialog>
 <dialog id="confirm"><h2>どちらの本立てが変形しにくいと思う？</h2><p>先に予想を選ぶと、最後に結果と比べられます。</p><div class="actions"><button id="skip">選ばずに進む</button><button id="back" class="primary">予想を選ぶ</button></div></dialog>
 <script>const T={};(function(exports){/*The MIT License
@@ -77759,6 +77755,23 @@ function bind(el){
 
 const ids='ABCD',names=titles.map((n,i)=>ids[i]+' '+n);
 const INTRO = -1;
+const introStages = {
+  setup: {
+    question: '背板のない本立てに本を立てかけると、右側板はどのように変形するだろう？',
+    prompt: '本が板に当たる位置を確かめて、板がどのように変形するか考えてみよう。',
+    next: '変形を確かめる'
+  },
+  movement: {
+    question: '元の形と比べて、右側板の上端はどちら向きに変形した？',
+    prompt: '右の側板が接合部分から大きく曲がっているね。\n次は応力について考えよう。材料のどの部分で力を支えるかな？',
+    next: '応力を確かめる'
+  },
+  stress: {
+    question: '板の中で、最も高い応力がかかる（力を受け持つ）のはどこだろう？',
+    prompt: '側板と底板の接合部分で大きな力を支えていることがわかるね。\n背板を１枚使って補強するなら、上側と下側のどちらに配置するといいかな？',
+    next: '背板の位置を比べる'
+  }
+};
 const stressColorLimit = FEM[0].stress; // Maximum grain-direction tension in A (no back board), in MPa.
 let introView = 'setup';
 let step=INTRO,pair=[1,2],four=false,mode='disp',original=false,zoom=1,yaw=0,pitch=0,view=0,queued=false;
@@ -77996,13 +78009,14 @@ function baselineIndex(k) {
   return Math.round(asPercentOfBaseline(k));
 }
 function comparisonValue(k) {
-  if (reading.value === 'relative') return String(baselineIndex(k));
+  if (reading.value === 'relative') return baselineIndex(k) + '％';
   const unit = stress() ? 'MPa' : 'mm';
   return measurement(k).toFixed(5) + ' ' + unit;
 }
 function compareLabel() {
   return stress() ? '木目方向の最大引張応力' : '右側板の上端の変形量（横方向）';
 }
+const boardNames = {Left:'左側板', Right:'右側板', Base:'底板', Upper:'上の背板', Lower:'下の背板'};
 function tileFor(k,i){
  const el=document.createElement('section');el.className='tile';el.dataset.k=k;el.tabIndex=0;el.setAttribute('aria-label',names[k]+'の3Dモデル。矢印キーで回転');
  const tag=document.createElement('div');tag.className='tag';tag.innerHTML=badge(k);
@@ -78022,14 +78036,13 @@ function tileFor(k,i){
  labels.append(tag);
  if(!shape()){
    const note=document.createElement('div');note.className='notes';
-   const boardNames = {Left:'左側板', Right:'右側板', Base:'底板', Upper:'上の背板', Lower:'下の背板'};
    const pointLabel = stress() ? '引張応力が最大の位置（' + boardNames[FEM[k].peakBoard] + '）' : '変形を比べる点';
    if (step === 3) {
      let caption = stress() ? '最大引張応力' : '上端の変形量';
      let value = comparisonValue(k);
      if (reading.value === 'relative') {
        caption = k === 0 ? '基準' : '背板なしの';
-       if (k > 0) value = '約' + value + '％';
+       if (k > 0) value = '約' + value;
      }
      note.innerHTML = '<span>' + caption + '<strong>' + value + '</strong></span>';
    } else {
@@ -78045,28 +78058,42 @@ function showPairResult(tip) {
     return;
   }
 
+  if (stress() && pair.includes(1) && pair.includes(2)) {
+    const observation = document.createElement('span');
+    observation.append(
+      'Bでは左側板にも荷重が伝わり、複数の板で荷重を支えているのが分かるね。',
+      document.createElement('br'),
+      'これに対し、Cでは右側板と下の背板のつなぎ目付近で応力が大きく、左側板に生じる応力は小さいね。'
+    );
+    tip.replaceChildren(observation);
+    return;
+  }
+
   const [left, right] = pair;
   const first = measurement(left), second = measurement(right);
   const headline = document.createElement('strong');
-  if (first === second) {
-    headline.textContent = compareLabel() + 'は、どちらも同じです。';
-  } else {
-    const larger = first > second ? left : right;
-    const description = stress() ? '最大引張応力が大きいのは、' : '右側板の上端が横に大きく変形したのは、';
-    headline.textContent = description + ids[larger] + '（' + titles[larger] + '）です。';
-  }
-
-  const indices = pair.map(k => ids[k] + 'は' + baselineIndex(k));
   const detail = document.createElement('span');
-  const reference = stress() ? '背板なしのAの最大引張応力' : '背板なしのAの変形量';
-  detail.textContent = reference + 'を100とすると、' + indices.join('、') + 'です。';
-  tip.replaceChildren(headline, detail);
+  const larger = first > second ? left : right;
+  const name = ids[larger] + '（' + titles[larger] + '）';
+  const percentages = pair.map(k => ids[k] + 'は' + baselineIndex(k) + '％').join('、');
+  if (stress()) {
+    const observation = document.createElement('span');
+    const locations = pair.map(k => ids[k] + 'では' + boardNames[FEM[k].peakBoard]);
+    observation.textContent = 'いちばん強く引っ張られているのは、' + locations.join('、') + 'だね。';
+    headline.textContent = first === second ? compareLabel() + 'は、どちらも同じだね。' : '最大引張応力が大きいのは、' + name + 'の場合だね。';
+    detail.textContent = 'ちなみに、背板なしのAの最大引張応力を100とすると、' + percentages + 'だったよ。';
+    tip.replaceChildren(observation, headline, detail);
+  } else {
+    headline.textContent = first === second ? compareLabel() + 'は、どちらも同じだね。' : '右側板の上端が横に大きく変形したのは、' + name + 'だね。';
+    detail.textContent = '背板なしのAの変形量を100とすると、' + percentages + 'だったよ。';
+    tip.replaceChildren(headline, detail);
+  }
 }
 
 function showComparisonResult(tip) {
   const headline = document.createElement('strong');
-  const indices = FEM.slice(1).map((_, i) => ids[i + 1] + 'は' + baselineIndex(i + 1));
-  headline.textContent = compareLabel() + 'は、背板なしのAを100とすると、' + indices.join('、') + 'です。';
+  const indices = FEM.slice(1).map((_, i) => ids[i + 1] + 'は' + baselineIndex(i + 1) + '％');
+  headline.textContent = compareLabel() + 'は、背板なしのAを100％とすると、' + indices.join('、') + 'です。';
 
   const detail = document.createElement('span');
   if (stress()) {
@@ -78099,35 +78126,21 @@ function bars() {
   const predictionNote = $('#comparison-prediction');
   predictionNote.hidden = !prediction;
   predictionNote.textContent = prediction ? predictionText() : '';
-  const relative = reading.value === 'relative';
-  $('#baseline').textContent = stress()
-    ? '各モデルで、木材が木目に沿って最も強く引っ張られた場所を比べます。●はその位置です。'
-    : '右側板の上端中央で、元の形から横にどれだけ変形したかを比べます。';
-  const largest = Math.max(...FEM.map((_, k) => measurement(k)));
-  $('#bars').innerHTML = FEM.map((_, k) => {
-    const width = 100 * measurement(k) / largest;
-    return '<div class="barrow" style="--clr:' + colors[k] + '">' +
-      '<div class="barhead"><span class="letter">' + ids[k] + '</span>' +
-      titles[k] + '<strong>' + comparisonValue(k) + '</strong></div>' +
-      '<div class="track" aria-hidden="true"><div style="width:' + width + '%"></div></div></div>';
-  }).join('');
-  if (relative && stress()) {
-    $('#comparison-reading').textContent = '100を超えると、最も強く引っ張られた場所の応力は背板なしより大きくなります。';
-  } else {
-    $('#comparison-reading').textContent = relative
-      ? 'Bの変形量は、背板なしの約' + comparisonValue(1) + '％です。'
-      : '4種類とも同じ重さの本を、同じ角度で立てかけています。';
-  }
+  $('#comparison-reading').hidden = reading.value !== 'units';
+  $('#bars').innerHTML = FEM.map((_, k) =>
+    '<li class="barhead" style="--clr:' + colors[k] + '"><span class="letter">' + ids[k] + '</span>' +
+    titles[k] + '<strong>' + comparisonValue(k) + '</strong></li>'
+  ).join('');
 }
 function introObservation() {
   if (introView === 'movement') {
-    return '破線は元の形です。右側板の上端は右へ約' + FEM[0].dx.toFixed(4)
-      + ' mm変形しました。上端の変形量は4種類の中で最大です。破線と見比べられるように、変形を1,500倍にして表示しています。';
+    return '破線は元の形です。右側板の上端は外側へ約' + FEM[0].dx.toFixed(4)
+      + ' mm変形しました。違いが見えるように、変形を1,500倍にして表示しています。';
   }
   if (introView === 'stress') {
-    return '紫の線は、本が右側板と底板に接して荷重がかかる位置です。●は、木材の中で木目方向の引張応力が最大になる位置です。';
+    return '●は右側板の内側、底板のすぐ上にあります。ここで木目方向の引張応力が最大になりました。紫の線は、本が右側板と底板に接して荷重がかかる位置です。';
   }
-  return '本が寄りかかると、右側板はどちら向きに変形するかな？　「板の変形」を押して確かめよう。';
+  return '右側板の上端が変形しそうな向きを、指で示してみよう。木目に沿っていちばん強く引っ張られそうな位置も予想しよう。';
 }
 function render(){
  const intro = step === INTRO;
@@ -78137,9 +78150,7 @@ function render(){
  let bc=pair.includes(1)&&pair.includes(2);
  $('#intro-study').hidden = !intro;
  if (intro) {
-   $('#ask').textContent = introView === 'stress'
-     ? '板の中で、最も高い応力がかかる（力を受け持つ）のはどこだろう？'
-     : '本を立てかけると、背板のない本立てに何が起きる？';
+   $('#ask').textContent = introStages[introView].question;
    $('#intro-observation').textContent = introObservation();
    for (const button of all('#intro-views button')) {
      button.setAttribute('aria-pressed', String(button.dataset.view === introView));
@@ -78147,13 +78158,11 @@ function render(){
  } else {
    $('#ask').textContent = [bc?'背板を上と下のどちらに付けると、右側板の上端が変形しにくいだろう？':'右側板の上端が変形しにくいのは、どちらだろう？','元の形と見比べよう。右側板の上端はどちら向きに変形した？','本立てのどの板が、どこでいちばん強く引っ張られている？','背板を1枚だけ使うなら、どこに付ける？　比べた結果で説明しよう。'][step];
  }
- $('#predict').hidden=step!==0;$('#prev').hidden=intro;$('#options').hidden=step<=0;
+ $('#predict').hidden=step!==0;$('#prev').hidden=intro && introView === 'setup';$('#options').hidden=step<=0;
  const tip = $('#tip');
  tip.hidden = step === 0;
  if (intro) {
-   tip.textContent = introView === 'stress'
-     ? '本立てを回して、右側板の内側の色を確かめよう。'
-     : '荷重がかかる位置を確かめよう。背板を1枚足すと、板の変形はどう変わるだろう？';
+   tip.textContent = introStages[introView].prompt;
  } else if (step === 1 || step === 2) {
    showPairResult(tip);
  } else if (step === 3) {
@@ -78162,7 +78171,8 @@ function render(){
    tip.textContent = '';
  }
  $('#next').hidden=step===3;
- $('#next span').textContent=intro?'① 形を観察へ':['変形を調べる','応力を調べる','4種類を比べる'][step]||'';
+ $('#next span').textContent = intro ? introStages[introView].next
+   : ['変形を調べる','応力を調べる','4種類を比べる'][step] || '';
  $('#mode').hidden=$('#metric').hidden=$('#chart').hidden=step!==3;
  $('#before').hidden=stress()||step!==1;amp.options[0].hidden=!stress();amp.options[0].disabled=!stress();
  if(!stress()&&amp.value==='0')amp.value=lastScale;
@@ -78186,29 +78196,37 @@ function render(){
  const visibleModels = intro ? [0] : four ? [0,1,2,3] : pair;
  panels.replaceChildren(...visibleModels.map(tileFor));queue()
 }
-function go(i){
+function go(i, firstIntroView = 'setup'){
  if(i===step)return;
  if(step<=0&&i>0&&!skipped&&(!prediction||!pair.every(k=>prediction.pair.includes(k)))){
    target=i;$('#confirm').showModal();$('#back').focus();return
  }
- if (i === INTRO) introView = 'setup';
- step=i;four=step===3;original=false;mode=step===2?'stress':'disp';if(step===1&&amp.value==='0')amp.value=lastScale;
+ if (i === INTRO) introView = firstIntroView;
+ step=i;four=step===3;original=false;mode=(step===2 || (step===INTRO && introView==='stress'))?'stress':'disp';if(step===1&&amp.value==='0')amp.value=lastScale;
  setView(step===1||step===3?1:0);render();window.scrollTo(0,0);
 }
 function group(id,fn){all(id+' button').forEach((b,i)=>b.onclick=()=>fn(i))}
 for (const button of all('#steps button')) button.onclick = () => go(Number(button.dataset.stage));
+function showIntroView(name) {
+  introView = name;
+  mode = name === 'stress' ? 'stress' : 'disp';
+  setView(name === 'movement' ? 1 : 0);
+  render();
+}
 for (const button of all('#intro-views button')) {
-  button.onclick = () => {
-    introView = button.dataset.view;
-    mode = introView === 'stress' ? 'stress' : 'disp';
-    setView(introView === 'movement' ? 1 : 0);
-    render();
-  };
+  button.onclick = () => showIntroView(button.dataset.view);
 }
 group('#preset',setView);group('#mode',i=>{four=!!i;render()});
 group('#metric',i=>{mode=i?'stress':'disp';render()});
 group('#before',i=>{original=!i;render()});
-$('#next').onclick=()=>{if(step<3)go(step+1)};$('#prev').onclick=()=>go(step-1);
+$('#next').onclick = () => {
+  if (step === INTRO && introView !== 'stress') showIntroView(introView === 'setup' ? 'movement' : 'stress');
+  else if (step < 3) go(step + 1);
+};
+$('#prev').onclick = () => {
+  if (step === INTRO) showIntroView(introView === 'stress' ? 'movement' : 'setup');
+  else go(step - 1, 'stress');
+};
 $('#back').onclick=()=>{$('#confirm').close();if(step===INTRO)go(0);$('#choices button').focus()};
 $('#skip').onclick=()=>{$('#confirm').close();prediction=null;skipped=true;go(target)};
 
