@@ -2269,9 +2269,13 @@ body>header .files #maximize:is([aria-pressed=true],:hover){background:var(--sel
   body>header .files #maximize{width:88px}
   #maximize span{display:inline}
 }
-body[data-maximized]{--chrome:48px;--gutter:4px}
+body[data-maximized]{
+  --top-inset:env(safe-area-inset-top,0px);
+  --chrome:calc(48px + var(--top-inset));--gutter:4px
+}
 body[data-maximized] main{max-width:none;padding:var(--gutter);gap:6px}
-body[data-maximized]>header{padding-block:0}
+body[data-maximized]>header{padding-block:var(--top-inset) 0}
+body[data-maximized]>header .modes{height:48px}
 body[data-maximized][data-mode=design] #scenes #canvas{
   height:max(340px,calc(100dvh - var(--chrome) - 218px))
 }
@@ -2282,7 +2286,7 @@ body[data-maximized][data-mode=strength] main .stage #scenes.compare :is(#canvas
   height:max(240px,calc(100dvh - var(--chrome) - 454px))
 }
 @media(max-width:960px){
-  body[data-maximized]{--chrome:94px}
+  body[data-maximized]{--chrome:calc(94px + var(--top-inset))}
 }
 @media(max-width:900px){
   body[data-maximized][data-mode=design] #scenes #canvas{height:max(320px,calc(100dvh - var(--chrome) - 265px))}
@@ -8424,6 +8428,10 @@ const Classroom=(()=>{
     const restore=icon('M3 9h6V3 M15 3v6h6 M21 15h-6v6 M9 21v-6H3');
     button.type='button';button.id='maximize';
     $('save').after(button);
+    // iPadOS fullscreen controls can intercept taps on the top row.
+    // Desktop browsing on iPad reports a Mac with multi-touch.
+    const inTabOnly=/iPad/.test(navigator.userAgent)||navigator.platform==='iPad'||
+      (navigator.maxTouchPoints>1&&(navigator.platform==='MacIntel'||/Macintosh/.test(navigator.userAgent)));
     const native=()=>document.fullscreenElement||document.webkitFullscreenElement;
     let compact=false;
     function sync(){
@@ -8450,7 +8458,7 @@ const Classroom=(()=>{
         sync();return;
       }
       const request=root.requestFullscreen||root.webkitRequestFullscreen;
-      if(!request||(document.fullscreenEnabled??document.webkitFullscreenEnabled)===false){
+      if(inTabOnly||!request||(document.fullscreenEnabled??document.webkitFullscreenEnabled)===false){
         fallback();return;
       }
       try{await request.call(root);sync();}
