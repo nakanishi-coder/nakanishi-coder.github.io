@@ -2273,6 +2273,8 @@ body[data-maximized]{
   --top-inset:env(safe-area-inset-top,0px);
   --chrome:calc(48px + var(--top-inset));--gutter:4px
 }
+/* iPadOS can intercept taps at the top even when the reported inset is zero. */
+body[data-ipad-fullscreen]{--top-inset:max(48px,env(safe-area-inset-top,0px))}
 body[data-maximized] main{max-width:none;padding:var(--gutter);gap:6px}
 body[data-maximized]>header{padding-block:var(--top-inset) 0}
 body[data-maximized]>header .modes{height:48px}
@@ -8430,12 +8432,14 @@ const Classroom=(()=>{
     $('save').after(button);
     // iPadOS fullscreen controls can intercept taps on the top row.
     // Desktop browsing on iPad reports a Mac with multi-touch.
-    const inTabOnly=/iPad/.test(navigator.userAgent)||navigator.platform==='iPad'||
+    const isIPad=/iPad/.test(navigator.userAgent)||navigator.platform==='iPad'||
       (navigator.maxTouchPoints>1&&(navigator.platform==='MacIntel'||/Macintosh/.test(navigator.userAgent)));
     const native=()=>document.fullscreenElement||document.webkitFullscreenElement;
     let compact=false;
     function sync(){
-      const active=compact||native()===root;
+      const fullscreen=native()===root;
+      const active=compact||fullscreen;
+      document.body.toggleAttribute('data-ipad-fullscreen',isIPad&&fullscreen);
       document.body.toggleAttribute('data-maximized',active);
       button.setAttribute('aria-pressed',String(active));
       button.title=active?'元の表示に戻す':'画面を最大化';
@@ -8458,7 +8462,7 @@ const Classroom=(()=>{
         sync();return;
       }
       const request=root.requestFullscreen||root.webkitRequestFullscreen;
-      if(inTabOnly||!request||(document.fullscreenEnabled??document.webkitFullscreenEnabled)===false){
+      if(!request||(document.fullscreenEnabled??document.webkitFullscreenEnabled)===false){
         fallback();return;
       }
       try{await request.call(root);sync();}
