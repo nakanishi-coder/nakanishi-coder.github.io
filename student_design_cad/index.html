@@ -2078,7 +2078,7 @@ body[data-mode=cut] aside.tools{grid-row:1}
 }
 /* Control groups, responsive workbench and tablet reading order */
 body>header .modes button[data-mode]{border-radius:0}
-body>header{grid-template-columns:minmax(166px,1fr) auto minmax(392px,1fr)}
+body>header{grid-template-columns:minmax(166px,1fr) auto minmax(max-content,1fr)}
 body>header .files #saveState{min-width:90px}
 body[data-mode=design] main .stage :is(#measureOpen,#arrangeOpen,#checkDesign,#centerPart,#panTool){
   min-height:44px;min-width:44px;color:var(--ink);background:transparent;padding-inline:6px
@@ -2128,11 +2128,8 @@ body :is(.tools,dialog) input::placeholder{color:var(--muted)}
 @media(min-width:901px){
   body main aside.tools{max-height:calc(100dvh - var(--chrome) - var(--foot) - 18px);top:calc(var(--chrome) + 10px)}
 }
-@media(min-width:1250px){
-  body>header{grid-template-columns:minmax(380px,1fr) auto minmax(380px,1fr)}
-}
 @media(max-width:1100px){
-  body>header{padding:0 10px;gap:4px;grid-template-columns:minmax(146px,1fr) auto 372px}
+  body>header{padding:0 10px;gap:4px;grid-template-columns:minmax(146px,1fr) auto minmax(max-content,1fr)}
   body>header .modes button{padding:0 10px;font-size:14px}
   body>header h1{font-size:19px}
   body>header .files{gap:2px}
@@ -2260,6 +2257,37 @@ body>header .files #save{flex:none}
 @media(max-height:750px){
   #manualCut .cut-order,#manualCut .cut-metrics{font-size:13px}
   body[data-mode=strength] main #scenes:not(.compare) #canvas{height:clamp(235px,calc(100dvh - var(--chrome) - 394px),555px)}
+}
+/* Keep the restore control in the header, including on touch screens. */
+body>header .files #maximize{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  padding:0;flex:none;width:44px;color:var(--accent)
+}
+#maximize span{display:none}
+body>header .files #maximize:is([aria-pressed=true],:hover){background:var(--selected);color:var(--edge)}
+@media(min-width:701px){
+  body>header .files #maximize{width:88px}
+  #maximize span{display:inline}
+}
+body[data-maximized]{--chrome:48px;--gutter:4px}
+body[data-maximized] main{max-width:none;padding:var(--gutter);gap:6px}
+body[data-maximized]>header{padding-block:0}
+body[data-maximized][data-mode=design] #scenes #canvas{
+  height:max(340px,calc(100dvh - var(--chrome) - 218px))
+}
+body[data-maximized][data-mode=strength] main #scenes:not(.compare) #canvas{
+  height:max(262px,calc(100dvh - var(--chrome) - 378px))
+}
+body[data-maximized][data-mode=strength] main .stage #scenes.compare :is(#canvas,#oldCanvas){
+  height:max(240px,calc(100dvh - var(--chrome) - 454px))
+}
+@media(max-width:960px){
+  body[data-maximized]{--chrome:94px}
+}
+@media(max-width:900px){
+  body[data-maximized][data-mode=design] #scenes #canvas{height:max(320px,calc(100dvh - var(--chrome) - 265px))}
+  body[data-maximized][data-mode=strength] main #scenes:not(.compare) #canvas{height:max(250px,calc(100dvh - var(--chrome) - 354px))}
+  body[data-maximized][data-mode=strength] main .stage #scenes.compare :is(#canvas,#oldCanvas){height:max(228px,40dvh)}
 }
 @media(prefers-reduced-motion:no-preference){
   .partRow,body>header .modes button{transition:background-color .15s ease-out,border-color .15s ease-out}
@@ -8388,6 +8416,59 @@ const Classroom=(()=>{
     document.addEventListener('focusout',e=>{if(editingCondition===e.target)endEdit(e);});
     opened('initial');
   }
+  // Keep dialogs and the four work areas in the same fullscreen document.
+  // If the browser denies fullscreen, the wider layout still works in the tab.
+  function bindMaximize(){
+    const root=document.documentElement,button=el('button'),label=el('span');
+    const expand=icon('M9 3H3v6 M15 3h6v6 M21 15v6h-6 M3 15v6h6');
+    const restore=icon('M3 9h6V3 M15 3v6h6 M21 15h-6v6 M9 21v-6H3');
+    button.type='button';button.id='maximize';
+    $('save').after(button);
+    const native=()=>document.fullscreenElement||document.webkitFullscreenElement;
+    let compact=false;
+    function sync(){
+      const active=compact||native()===root;
+      document.body.toggleAttribute('data-maximized',active);
+      button.setAttribute('aria-pressed',String(active));
+      button.title=active?'元の表示に戻す':'画面を最大化';
+      button.setAttribute('aria-label',button.title);
+      label.textContent=active?'戻す':'最大化';
+      button.replaceChildren(active?restore:expand,label);
+      paint();
+    }
+    function fallback(){
+      compact=true;sync();
+      status('ブラウザー内で表示を広げました。右上のボタンで元に戻せます。');
+    }
+    async function toggle(){
+      if(compact){
+        compact=false;sync();status('元の表示に戻しました。');return;
+      }
+      if(native()===root){
+        try{await (document.exitFullscreen||document.webkitExitFullscreen).call(document);}
+        catch{status('全画面を解除できませんでした。ブラウザーの全画面表示を解除してください。',true);}
+        sync();return;
+      }
+      const request=root.requestFullscreen||root.webkitRequestFullscreen;
+      if(!request||(document.fullscreenEnabled??document.webkitFullscreenEnabled)===false){
+        fallback();return;
+      }
+      try{await request.call(root);sync();}
+      catch{fallback();}
+    }
+    button.onclick=toggle;
+    document.addEventListener('fullscreenchange',sync);
+    document.addEventListener('webkitfullscreenchange',sync);
+    document.addEventListener('webkitfullscreenerror',fallback);
+    document.addEventListener('keydown',e=>{
+      if(e.key!=='Escape'||e.isComposing||e.defaultPrevented||!document.body.hasAttribute('data-maximized'))return;
+      if(q('dialog[open]')||!$('prefsPanel').hidden||!$('visibilityPanel').hidden||!$('fitPrompt').hidden)return;
+      if(Workspace.pick||Arrangement.open||MeasureUI.active||DesignReview.active||Interaction.busy)return;
+      if(DirectCut.active||TurnUI.active||TravelUI.editing||PointUI.active||e.target.closest('input,select,textarea'))return;
+      e.preventDefault();toggle();
+    },true);
+    sync();
+  }
   function filesMenu(){
     const host=el('div'),trigger=el('button','作品 '),panel=el('div');
     host.id='filesMenu';panel.id='filesPanel';panel.hidden=true;
@@ -8660,7 +8741,7 @@ const Classroom=(()=>{
   function bind(){
     $('undo').replaceChildren(icon('M9 5 3 11l6 6 M4 11h10a7 7 0 0 1 7 7'));
     filesMenu();bindSaving();
-    bindMaterials();bindStand();bindFaceTools();
+    bindMaterials();bindStand();bindFaceTools();bindMaximize();
     bindResults();
     bindCutting();
     $('redo').replaceChildren(icon('M15 5l6 6-6 6m5-6H10a7 7 0 0 0-7 7'));
