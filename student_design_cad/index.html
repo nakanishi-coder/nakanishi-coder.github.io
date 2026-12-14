@@ -488,6 +488,10 @@ body[data-picking-condition] #canvas{cursor:crosshair}
 
 /* The dock stays inside the viewport, including when its part is off screen. */
 #sizeOverlay{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#sizeReadout{position:absolute;transform:translate(-50%,-50%);padding:4px 8px;white-space:nowrap;pointer-events:none;
+  font:700 15px/1.25 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--edge,#075f5e);
+  background:white;border:1px solid var(--accent,#086664);border-radius:6px;box-shadow:0 1px 3px #15294320}
+#sizeReadout.original{background:var(--accent,#086664);color:white}
 #sizeHandle{position:absolute;transform:translate(-50%,-50%);pointer-events:auto}
 #dimensionDock{position:absolute;bottom:10px;right:10px;display:flex;align-items:center;gap:5px;padding:5px;max-width:calc(100% - 20px);border:1px solid #a9c9ca;border-radius:10px;background:#fffffff5;box-shadow:0 2px 6px #173d4212}
 .dimensionName{display:grid;gap:3px;min-width:0;padding:0 6px;font-size:12px;line-height:1.25;color:#48636b}
@@ -1257,6 +1261,10 @@ body[data-copying] #nowLabel.invalid{color:#8c2f14;background:#fff1e7;border:1px
 #copyPanel p{margin:10px 0 0;line-height:1.65;font-size:14px}
 #copyPanel #copyNote{border-radius:6px;background:#edf5ff;color:#174975;padding:10px 12px;margin:0 0 10px}
 #copyPanel #copyNote.error{background:#fff0e6;color:#9c3215}
+#copyPanel #snapSettings{border:0;border-block:1px solid var(--stroke,#ccdcdc);padding:4px 0 8px;margin:14px 0 10px;min-width:0}
+#copyPanel #snapSettings legend{font-size:14px;font-weight:650;padding-right:10px}
+#copyPanel #snapSettings label{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding-right:12px;font-size:14px;cursor:pointer}
+#copyPanel #snapSettings input{margin:0;flex:none;width:19px;height:19px}
 #copyPanel button,#copyBar button,#copyBar input[type=number]{min-height:44px}
 .copyMethods{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #copyFree{grid-column:1/-1}
@@ -2341,6 +2349,23 @@ body[data-maximized][data-mode=strength] main .stage #scenes.compare :is(#canvas
   body[data-maximized][data-mode=strength] main #scenes:not(.compare) #canvas{height:max(250px,calc(100dvh - var(--chrome) - 354px))}
   body[data-maximized][data-mode=strength] main .stage #scenes.compare :is(#canvas,#oldCanvas){height:max(228px,40dvh)}
 }
+#showScale{display:none}
+@media(max-height:900px),(max-width:1024px){
+  /* Let the scale and peak values scroll below the model. The strip under
+     the canvas can be swiped without rotating the model. */
+  body[data-mode=strength] main .stage #scenes:not(.compare) #canvas{
+    height:max(280px,calc(100dvh - var(--chrome) - var(--foot) - 160px))
+  }
+  body[data-mode=strength] main .stage .scenes#scenes.compare :is(#canvas,#oldCanvas){
+    height:max(236px,calc(100dvh - var(--chrome) - var(--foot) - 208px))
+  }
+  body[data-mode=strength]:not([data-model-view]) .stage:has(#legend:not([hidden])) #showScale{
+    display:inline-flex;color:var(--accent);font-size:14px;min-height:42px;border:0;padding:4px 8px;white-space:nowrap
+  }
+  @container stage (max-width:690px){
+    body:not([data-model-view]) .stage:has(#legend:not([hidden])) #canvasGuide{display:none}
+  }
+}
 @media(prefers-reduced-motion:no-preference){
   .partRow,body>header .modes button{transition:background-color .15s ease-out,border-color .15s ease-out}
 }
@@ -2747,6 +2772,7 @@ body[data-maximized][data-mode=strength] main .stage #scenes.compare :is(#canvas
   <button class="dimValue" data-axis="1" hidden></button>
   <button class="dimValue" data-axis="2" hidden></button>
   </div>
+  <span id="sizeReadout" hidden></span>
   <button id="sizeHandle" hidden>
     <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M3 13h20m-6-6 6 6-6 6M9 7l-6 6 6 6" stroke="currentColor" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
@@ -2838,7 +2864,7 @@ body[data-maximized][data-mode=strength] main .stage #scenes.compare :is(#canvas
   </button>
   <div id="prefsPanel" hidden role="group" aria-label="吸着と表示の設定">
     <div class="prefsHead"><strong>吸着・表示</strong><button id="prefsClose">閉じる</button></div>
-    <fieldset><legend>吸着する場所</legend>
+    <fieldset id="snapSettings"><legend>吸着する場所</legend>
       <label><input type="checkbox" id="snap" checked>面に吸着</label>
       <label><input type="checkbox" id="snapEdges" checked>辺に吸着</label>
       <label><input type="checkbox" id="snapPoints" checked>点に吸着（頂点・中点・中心）</label>
@@ -2881,7 +2907,7 @@ body[data-maximized][data-mode=strength] main .stage #scenes.compare :is(#canvas
 <div id="slipReadout" hidden></div>
 <div class="comparison"><div class="subhead resultHead"><h3>解析結果</h3>
 <label id="meshBox" hidden><input type="checkbox" id="showMesh"> メッシュ</label>
-<label id="deformBox" hidden><input type="checkbox" id="deform"> 変形を表示</label></div>
+<label id="deformBox" hidden><input type="checkbox" id="deform" checked> 変形を表示</label></div>
 <div id="inspection" hidden>
   <div id="probeBox" hidden>
     <div id="probeReadout" role="status"></div>
@@ -2970,8 +2996,7 @@ body[data-maximized][data-mode=strength] main .stage #scenes.compare :is(#canvas
   <div class="control">
     <h3>複製先を決める</h3>
     <p id="copyNote" role="status"></p>
-    <div class="copyOptions">
-      <label class="spinCheck"><input type="checkbox" id="copySnap" checked>部材の端に吸着</label>
+    <div id="copyOptions" class="copyOptions">
       <button id="copyReset">位置を戻す</button>
     </div>
     <p>赤い破線はほかの部材との重なりです。青い破線になるまで動かせます。</p>
@@ -4418,14 +4443,14 @@ const Solid=(()=>{
   }
   // Intersect the drag line with opposing face planes. Checking the
   // resulting contact polygon excludes corners and empty pieces of a bevel.
-  function stops(part,other,k){
+  function stops(part,other,k,allowance=0){
     const a=shape(part),b=shape(other),found=[];
     if(a.lo.some((x,j)=>j!==k&&(x>=b.hi[j]-eps||b.lo[j]>=a.hi[j]-eps)))return found;
     for(const f of a.faces)for(const g of b.faces){
       const d=f.n[k];
       if(f.wall||g.wall||Math.abs(d)<eps||dot(f.n,g.n)>-1+1e-10)continue;
       const distance=dot(f.n,sub(g.o,f.o))/d;
-      if(d*distance< -eps)continue;
+      if(d*distance< -eps-Math.abs(d)*allowance)continue;
       const delta=mul(I[k],distance),at=clean(part.p[k]+distance);
       if(at< -600||at>600)continue;
       const contact=joint(shape({...part,p:add(part.p,delta)}),b);
@@ -5138,7 +5163,7 @@ const CutSolid=(()=>{
     }
     return pair;
   }
-  function stops(part,other,k){
+  function stops(part,other,k,allowance=0){
     const board=Model.round(part)?other:part,rod=board===part?other:part;
     const fitResult=fit(board,rod);
     if(fitResult&&Math.abs(Solid.basis(board)[Fabrication.axes(board)[2]][k])>1-eps){
@@ -5157,7 +5182,7 @@ const CutSolid=(()=>{
         const d=f.n[k];
         if(f.wall||g.wall||Math.abs(d)<eps||dot(f.n,g.n)>-1+1e-10)continue;
         const distance=dot(f.n,sub(g.o,f.o))/d;
-        if(d*distance< -eps)continue;
+        if(d*distance< -eps-Math.abs(d)*allowance)continue;
         const at=part.p[k]+distance;
         if(at< -600||at>600||hits.some(h=>h.positive===(d>0)&&Math.abs(h.at-at)<eps))continue;
         const delta=[0,0,0];delta[k]=distance;
@@ -8537,6 +8562,9 @@ const Classroom=(()=>{
         catch{status('全画面を解除できませんでした。ブラウザーの全画面表示を解除してください。',true);}
         sync();return;
       }
+      // Repeated CAD gestures in native iPad fullscreen can trigger WebKit's
+      // keyboard warning. Keep Safari's own controls visible during editing.
+      if(isIPad){fallback();return;}
       const request=root.requestFullscreen||root.webkitRequestFullscreen;
       if(!request||(document.fullscreenEnabled??document.webkitFullscreenEnabled)===false){
         fallback();return;
@@ -8795,6 +8823,10 @@ const Classroom=(()=>{
     }
   }
   function bindResults(){
+    const jump=el('button','応力の目盛り ↓');
+    jump.id='showScale';jump.type='button';jump.setAttribute('aria-controls','legend');
+    jump.onclick=()=>$('legend').scrollIntoView({block:'center'});
+    $('canvasGuide').after(jump);
     const banner=el('details'),details=el('div'),values=el('div'),actions=el('div');
     banner.id='caseCompare';banner.hidden=true;details.id='caseNotes';
     banner.append(el('summary'),details);
@@ -9527,14 +9559,14 @@ const Solid=(()=>{
   }
   // Intersect the drag line with opposing face planes. Checking the
   // resulting contact polygon excludes corners and empty pieces of a bevel.
-  function stops(part,other,k){
+  function stops(part,other,k,allowance=0){
     const a=shape(part),b=shape(other),found=[];
     if(a.lo.some((x,j)=>j!==k&&(x>=b.hi[j]-eps||b.lo[j]>=a.hi[j]-eps)))return found;
     for(const f of a.faces)for(const g of b.faces){
       const d=f.n[k];
       if(f.wall||g.wall||Math.abs(d)<eps||dot(f.n,g.n)>-1+1e-10)continue;
       const distance=dot(f.n,sub(g.o,f.o))/d;
-      if(d*distance< -eps)continue;
+      if(d*distance< -eps-Math.abs(d)*allowance)continue;
       const delta=mul(I[k],distance),at=clean(part.p[k]+distance);
       if(at< -600||at>600)continue;
       const contact=joint(shape({...part,p:add(part.p,delta)}),b);
@@ -10247,7 +10279,7 @@ const CutSolid=(()=>{
     }
     return pair;
   }
-  function stops(part,other,k){
+  function stops(part,other,k,allowance=0){
     const board=Model.round(part)?other:part,rod=board===part?other:part;
     const fitResult=fit(board,rod);
     if(fitResult&&Math.abs(Solid.basis(board)[Fabrication.axes(board)[2]][k])>1-eps){
@@ -10266,7 +10298,7 @@ const CutSolid=(()=>{
         const d=f.n[k];
         if(f.wall||g.wall||Math.abs(d)<eps||dot(f.n,g.n)>-1+1e-10)continue;
         const distance=dot(f.n,sub(g.o,f.o))/d;
-        if(d*distance< -eps)continue;
+        if(d*distance< -eps-Math.abs(d)*allowance)continue;
         const at=part.p[k]+distance;
         if(at< -600||at>600||hits.some(h=>h.positive===(d>0)&&Math.abs(h.at-at)<eps))continue;
         const delta=[0,0,0];delta[k]=distance;
@@ -11801,12 +11833,12 @@ const ResultUI=(()=>{
     }
   }
   function reset(){
+    $('deform').checked=$('deform').defaultChecked;
     manual=null;$('showOriginal').checked=$('showSection').checked=false;
     if($('showReactions'))$('showReactions').checked=false;
     $('sectionAxis').value='2';$('sectionSlider').value='500';
     section=null;current=previous=null;pause(true);clearProbe();Stress.select('both');
   }
-  const outlines=new WeakMap();
   function outline(ctx,m,r,opts,point,normal,width,height){
     const g=ResultGeometry.geometry(r,opts.section);
     ctx.save();
@@ -11815,18 +11847,10 @@ const ResultUI=(()=>{
       ctx.fillText('この位置には部材がありません',width/2,height/2,width-12);
     }
     if(opts.original){
-      // The original is fixed in model space. Reuse its visible lines
-      // throughout deformation playback until the view or slice changes.
-      const key=[width,height,ctx.canvas.width,ctx.canvas.height,opts.section?.axis,opts.section?.at,
-        ...point([0,0,0]),...point([1,0,0]),...point([0,1,0]),...point([0,0,1])].join();
-      let old=outlines.get(r);
-      if(!old||old.key!==key){
-        const path=Carving.draw(ctx,m.parts,normal,point,{trace:true,section:opts.section?g:null});
-        old={key,path};outlines.set(r,old);
-      }
+      const path=Carving.original(ctx,r,m.parts,normal,point,opts.section?g:null);
       ctx.setLineDash([6,4]);
-      ctx.lineWidth=3;ctx.strokeStyle='#ffffffc9';ctx.stroke(old.path);
-      ctx.lineWidth=1.4;ctx.strokeStyle='#174950';ctx.stroke(old.path);
+      ctx.lineWidth=3;ctx.strokeStyle='#ffffffc9';ctx.stroke(path);
+      ctx.lineWidth=1.4;ctx.strokeStyle='#174950';ctx.stroke(path);
     }
     ctx.restore();
   }
@@ -13098,7 +13122,22 @@ const Carving=(()=>{
     for(const k of links.keys())walk(k);
     return path;
   }
-  return {facets,draw};
+  // A resize drag and a deformation animation both keep the original
+  // geometry fixed. Trace its visible edges once per view, including the
+  // boundaries between adjacent faces, cutouts and the rims of rods.
+  const outlines=new WeakMap();
+  function original(ctx,source,parts,normal,point,section=null){
+    const key=[ctx.canvas.width,ctx.canvas.height,ctx.getTransform().a,
+      ...point([0,0,0]),...point([1,0,0]),...point([0,1,0]),...point([0,0,1])].join();
+    const owner=section??source;
+    let old=outlines.get(owner);
+    if(old?.key!==key){
+      old={key,path:draw(ctx,parts,normal,point,{trace:true,section})};
+      outlines.set(owner,old);
+    }
+    return old.path;
+  }
+  return {facets,draw,original};
 })();
 
 "use strict";
@@ -15564,14 +15603,14 @@ const View = (() => {
       });
     });
     const board=m.parts.find(p=>p.id===opts.selected && !opts.hidden?.has(p.id));
-    if(resize?.preview){
-      const old=focus.part;
-      ctx.save();ctx.setLineDash([5,4]);ctx.strokeStyle='#48616e';ctx.lineWidth=1.4;
-      path(Model.special(old)?Solid.hull(box(old).map(point)):Model.round(old)?Rod.project(old,normal,point).outline:
-        silhouette(old.p,old.p.map((_,k)=>Model.end(old,k)),normal,point));
-      ctx.stroke();ctx.restore();
+    if(resize?.preview && board && board.size[focus.k]!==focus.part.size[focus.k]){
+      const original=Carving.original(ctx,focus,[focus.part],normal,point);
+      ctx.save();ctx.setLineDash([5,4]);
+      ctx.strokeStyle='#ffffffb0';ctx.lineWidth=3;ctx.stroke(original);
+      ctx.strokeStyle='#364f65';ctx.lineWidth=1.4;ctx.stroke(original);
+      ctx.restore();
     }
-    if(opts.dimensions && board && focus)dimensionLine(ctx,board,point,scale,focus.k);
+    if(opts.dimensions && board && focus)resize.line=dimensionLine(ctx,board,point,scale,focus.k);
     if(board && focus)resize.handle(ctx,board,point,axes,scale,hits,width,height);
     if(opts.moveAxes && (board||opts.moveAxes.align!=null)){
       // With no alignment base, leave a reference in the work area.
@@ -15635,7 +15674,7 @@ const View = (() => {
     return depthOnly?depth:nearest;
   }
   // Only the dimension being edited needs a witness line on the model.
-  // Values and tap targets stay in the fixed corner of the viewport.
+  // Pass the same projected segment to the live dimension readout.
   function dimensionLine(ctx,board,point,scale,k){
     const projected=Model.special(board)
       ?cube.map(bits=>point(Solid.world(board,bits.map((x,i)=>x*board.size[i])))):box(board).map(point);
@@ -15651,7 +15690,9 @@ const View = (() => {
       const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
       if(len<3)continue;
       const offset=((a[0]-center[0])*(-dy)+(a[1]-center[1])*dx)/len;
-      if(best && Math.abs(offset)<=best.score)continue;
+      // Opposite edges often tie. Ignore roundoff so the live label
+      // stays on the same side while the dimension changes.
+      if(best && Math.abs(offset)<=best.score+1e-7)continue;
       const unit=(offset>=0?1:-1)/len;
       best={a,b,gap:14+extra,nx:-dy*unit,ny:dx*unit,score:Math.abs(offset)};
     }
@@ -15664,6 +15705,7 @@ const View = (() => {
     }
     ctx.moveTo(...shift(a,gap));ctx.lineTo(...shift(b,gap));
     ctx.stroke();ctx.restore();
+    return {a:shift(a,gap),b:shift(b,gap),nx,ny};
   }
   return {draw,hit,projection,camera,fit,center,keepPivot,resetFrame,box,faces,foreground};
 })();
@@ -17831,6 +17873,7 @@ const CopyUI=(()=>{
     if(design.parts.length+members.length>12){status('部材は12個までです。',true);return;}
     Workbench.close();Display.pan(false);DesignReview.close();$('viewTool').click();QuickTools.reset();
     s={model:design,part,members,scroll:document.querySelector('.tools').scrollTop};
+    $('copyOptions').before($('snapSettings'));
     document.body.dataset.copying='true';
     $('copyBar').hidden=$('copyPanel').hidden=false;
     document.querySelector('.files').inert=true;
@@ -17842,6 +17885,7 @@ const CopyUI=(()=>{
   }
   function close(){
     const scroll=s.scroll;s=null;
+    $('prefsPanel').querySelector('.prefsHead').after($('snapSettings'));
     delete document.body.dataset.copying;
     $('copyBar').hidden=$('copyPanel').hidden=true;
     $('nowLabel').classList.remove('invalid');
@@ -17860,14 +17904,21 @@ const CopyUI=(()=>{
     design=batch.next;selected=batch.copy.id;
     touch(part.name+'を複製しました。'+note);
   }
-  function preview(delta,typing=false,aligned=''){
+  function preview(delta,typing=false,grip=null){
+    let aligned=null;
     s.valid=false;s.error='';s.note='';s.bad=new Set();s.batch=s.next=null;
-    if(!typing)fields().forEach((field,k)=>{field.value=format(delta[k]);});
     try{
       if(!delta.every(Number.isFinite))throw Error('移動量を数値で入力してください。');
       s.delta=delta;
       if(delta.some(x=>x!==0)){
-        s.batch=Placement.copyAt(s.model,s.part,delta);
+        let batch=Placement.copyAt(s.model,s.part,delta);
+        if(grip)aligned=Interaction.copySnap(batch,grip);
+        if(aligned&&aligned.shift.some(x=>x!==0)){
+          delta=Solid.add(delta,aligned.shift);
+          batch=Placement.copyAt(s.model,s.part,delta);
+          s.delta=delta;
+        }
+        s.batch=batch;
         s.ids=new Set(s.batch.batches.keys());s.next=s.batch.next;
         Studio.validate(s);
         s.valid=true;
@@ -17877,7 +17928,8 @@ const CopyUI=(()=>{
       const obstacle=s.model.parts.find(b=>s.bad.has(b.id));
       s.error=obstacle?obstacle.name+'と重なっています。通り抜けて配置できます。':e.message;
     }
-    s.aligned=s.valid?aligned:'';
+    if(!typing)fields().forEach((field,k)=>{field.value=format(s.delta[k]);});
+    s.aligned=s.valid?aligned:null;
     $('copyApply').disabled=!s.valid;
     $('copyNote').classList.toggle('error',!!s.error);
     $('copyNote').textContent=s.error||(s.valid?(typing?'「ここに複製」で配置します。':'配置できます。')+s.note:'部材または矢印をドラッグして、複製先を決めます。');
@@ -17898,7 +17950,7 @@ const CopyUI=(()=>{
     label.classList.toggle('invalid',!!s.error);
     label.classList.toggle('snapped',!!s.aligned);
     label.textContent=s.error?(s.bad.size?'重なりあり　そのまま通過できます':'移動量を確認してください'):
-      s.valid?(s.aligned?'吸着　'+s.aligned:'複製先')+'　'+s.delta.map((v,k)=>'XYZ'[k]+' '+format(v)).join('　')+' mm':'複製元　'+s.part.name;
+      s.valid?(s.aligned?'吸着中　'+s.aligned.surface:'複製先')+'　'+s.delta.map((v,k)=>'XYZ'[k]+' '+format(v)).join('　')+' mm':'複製元　'+s.part.name;
     opts.guides=(ctx,point,hits,normal)=>{
       const depth=normal.map(Math.abs);
       const plane=[0,1,2].filter(k=>k!==depth.indexOf(Math.max(...depth)));
@@ -17907,6 +17959,7 @@ const CopyUI=(()=>{
       if(s.batch){
         // Show the outline even inside (or behind) another part.
         for(const part of s.batch.created)PointUI.outline(ctx,part,point,normal,s.valid?'#1464b3':'#bd361c');
+        if(s.aligned?.mark)PointUI.snapGuide(ctx,point,s.aligned,opts.moveAxes);
       }
     };
     return s.next??s.model;
@@ -17919,27 +17972,6 @@ const CopyUI=(()=>{
     }
     const axes=axis==null?s.axes:[axis];
     return {state:s,origin:s.delta.slice(),axis,axes,vectors:s.frame.axes,touch};
-  }
-  // Match only nearby ends at the requested destination. Unlike moving a
-  // real board, crossing a face along the way must never clamp the drag.
-  function align(delta,grip){
-    const labels=[];
-    if(!$('copySnap').checked)return '';
-    for(const k of grip.axes){
-      const limit=Math.min(8,(grip.touch?12:8)/Math.hypot(...grip.vectors[k]));
-      let best=null;
-      for(const a of s.members)for(const b of s.model.parts){
-        if(!Display.visible(b))continue;
-        const from=Solid.shape(a),to=Solid.shape(b);
-        if(delta.some((d,j)=>j!==k&&(from.lo[j]+d>to.hi[j]+limit||from.hi[j]+d<to.lo[j]-limit)))continue;
-        for(const x of [from.lo[k],from.hi[k]])for(const y of [to.lo[k],to.hi[k]]){
-          const offset=y-x,gap=Math.abs(offset-delta[k]);
-          if(gap<=limit&&(!best||gap<best.gap))best={offset,gap,name:b.name};
-        }
-      }
-      if(best){delta[k]=best.offset;labels.push('XYZ'[k]+'・'+best.name);}
-    }
-    return labels.join('　');
   }
   function move(grip,dx,dy){
     if(!s||s!==grip.state)return;
@@ -17956,8 +17988,7 @@ const CopyUI=(()=>{
       step(i,(dx*v-dy*u)/det);step(j,(dy*x-dx*y)/det);
     }
     s.axis=grip.axis;
-    const aligned=align(delta,grip);
-    preview(delta,false,aligned);
+    preview(delta,false,grip);
   }
   function release(grip,moved,cancel){
     if(!s||s!==grip.state)return;
@@ -17975,7 +18006,7 @@ const CopyUI=(()=>{
   function bind(){
     fields().forEach(field=>field.oninput=()=>preview(fields().map(c=>c.validity.badInput?NaN:c.value===''?0:c.valueAsNumber),true));
     $('copyAuto').onchange=()=>Workspace.guide();
-    $('copySnap').onchange=()=>{s.aligned='';paint();};
+    $('snapSettings').addEventListener('change',()=>{if(s){s.aligned=null;paint();}});
     $('copyCancel').onclick=cancel;$('copyApply').onclick=apply;
     $('copyReset').onclick=()=>preview([0,0,0]);
     $('copyFree').onclick=()=>{close();Interaction.duplicate();};
@@ -18184,7 +18215,7 @@ const Workbench=(()=>{
       $('snap').focus({preventScroll:true});
     };
     $('prefsClose').onclick=()=>close(true);
-    panel.addEventListener('change',summary);
+    $('snapSettings').addEventListener('change',summary);
     function outside(event){
       if(!panel.hidden&&!$('workPrefs').contains(event.target))close();
     }
@@ -19284,13 +19315,13 @@ const PointSnap=(()=>{
       return {part,kind,xyz,label,key:part.id+':'+b.join('')};
     });
   }
-  function plan(model,from,to){
+  function plan(model,from,to,allowAligned=false){
     if(Model.sameUnit(from.part,to.part))throw Error('別の部材の点を選んでください。');
     const delta=to.xyz.map((x,k)=>Math.abs(x-from.xyz[k])<1e-9?0:x-from.xyz[k]);
     const {moved,conflict,outside}=Model.translated(model,from.part,delta);
     const part=moved.find(b=>b.id===from.part.id);
     const error=outside?'移動範囲を超えます。':
-      conflict?conflict.name+'と重なります。':delta.every(n=>n===0)?'すでに一致しています。':'';
+      conflict?conflict.name+'と重なります。':!allowAligned&&delta.every(n=>n===0)?'すでに一致しています。':'';
     return {from,to,part,moved,delta,error,contact:!error&&!!Model.contact(part,to.part)};
   }
   // Slice the box along the drag axis through an actual point on the
@@ -19451,8 +19482,11 @@ const PointSnap=(()=>{
     }
   }
   // Keep standalone callers strictly on-axis unless the drag supplies a tolerance.
-  function along(model,part,k,position,range,lower,upper,hidden,edgeRange=-1,tolerance=0,shiftedStop=null){
+  function along(model,part,k,position,range,lower,upper,hidden,edgeRange=-1,tolerance=0,shiftedStop=null,landing=null){
     let best=null;
+    // On a two-axis copy drag either in-plane direction can reach a
+    // target. Small automatic corrections still apply only off the plane.
+    const across=landing?.across,sideRange=Math.max(tolerance,landing?.range??0);
     // Reuse world coordinates for each kind throughout this drag step.
     const cache=new Map();
     function features(b,kind){
@@ -19466,10 +19500,16 @@ const PointSnap=(()=>{
       const beyond=candidate<lower-1e-7||candidate>upper+1e-7;
       if(beyond&&(!shiftedStop||!tolerance))return;
       const at=beyond?candidate:Math.min(upper,Math.max(lower,candidate)),gap=Math.abs(at-position);
-      if(gap>limit||gap>=Math.abs(at-part.p[k]))return;
+      if(gap>limit||(!landing&&gap>=Math.abs(at-part.p[k])))return;
       const i=(k+1)%3,j=(k+2)%3;
       const side=Math.hypot(to.xyz[i]-from.xyz[i],to.xyz[j]-from.xyz[j]);
-      if(side>tolerance+1e-7)return;
+      if(across==null){
+        if(side>tolerance+1e-7)return;
+      }else{
+        const normal=3-k-across;
+        if(Math.abs(to.xyz[normal]-from.xyz[normal])>tolerance+1e-7||
+           Math.abs(to.xyz[across]-from.xyz[across])>landing.range+1e-7)return;
+      }
       // A round rim has no corners. Only pairs of real corners take
       // precedence over an edge or its midpoint.
       const corners=!edge&&from.kind===0&&to.kind===0&&!Model.round(from.part)&&!Model.round(to.part);
@@ -19486,7 +19526,7 @@ const PointSnap=(()=>{
         }
       }
       if(beyond&&(side<1e-7||!shiftedStop(from,to,at)))return;
-      const match=plan(model,from,to);
+      const match=plan(model,from,to,!!landing);
       if(match.error)return;
       if(line)match.line=line;
       best={at,other:to.part,gap,score,priority,match,edge,only:!match.contact};
@@ -19496,14 +19536,14 @@ const PointSnap=(()=>{
     for(const other of others){
       const shaped=part.operations||other.operations||Model.special(part)||Model.special(other);
       if(shaped){
-        if(edgeRange>=0)cutEdges(part,other,k,consider,tolerance);
+        if(edgeRange>=0)cutEdges(part,other,k,consider,sideRange);
         continue;
       }
       // Plain boxes and rods already have named exact stops. Only add
       // offset edges here, so turning off face snaps still leaves a gap.
-      if(edgeRange>=0&&tolerance)cutEdges(part,other,k,(p,q,type,line)=>{
+      if(edgeRange>=0&&sideRange)cutEdges(part,other,k,(p,q,type,line)=>{
         if(p.xyz.some((x,j)=>j!==k&&Math.abs(x-q.xyz[j])>1e-7))consider(p,q,type,line);
-      },tolerance);
+      },sideRange);
       if(rod===Model.round(other))continue;
       if(rod)rodBox(part,other,k,consider);
       else rodBox(other,part,k,(p,q,type,line)=>consider(q,p,type,
@@ -19902,18 +19942,19 @@ const PointUI=(()=>{
       opts.dimensions=false;opts.resize=null;opts.moveAxes=null;
       opts.guides=draw;
     }else if(edit?.mark){
-      const {from,to,line}=edit.mark;
-      opts.guides=(ctx,point)=>{
-        const a=point(from.xyz),b=point(to.xyz);
-        if(opts.moveAxes)opts.moveAxes.snapTarget=b;
-        if(line)link(ctx,point(line[0]),point(line[1]),orange);
-        link(ctx,a,b,orange);
-        if(edit.adjustments?.length)adjustmentGuide(ctx,point,edit,opts.moveAxes);
-        marker(ctx,a,from.kind,teal);marker(ctx,b,to.kind,orange,true);
-      };
+      opts.guides=(ctx,point)=>snapGuide(ctx,point,edit,opts.moveAxes);
     }
   }
-  return {bind,start,marker,outline,close,guide,refresh,visibilityChanged,configure,down,move,hover,release,cancel,get active(){return !!state;}};
+  function snapGuide(ctx,point,edit,frame){
+    const {from,to,line}=edit.mark;
+    const a=point(from.xyz),b=point(to.xyz);
+    if(frame)frame.snapTarget=b;
+    if(line)link(ctx,point(line[0]),point(line[1]),orange);
+    link(ctx,a,b,orange);
+    if(edit.adjustments?.length)adjustmentGuide(ctx,point,edit,frame);
+    marker(ctx,a,from.kind,teal);marker(ctx,b,to.kind,orange,true);
+  }
+  return {bind,start,marker,outline,snapGuide,close,guide,refresh,visibilityChanged,configure,down,move,hover,release,cancel,get active(){return !!state;}};
 })();
 
 "use strict";
@@ -20441,13 +20482,13 @@ const Interaction=(()=>{
     if(Math.abs(s.score-best.score)>1e-7)return s.score<best.score;
     return best.edge&&!s.edge;
   }
-  function stops(part,k,faces,edges){
+  function stops(model,part,k,faces,edges,allowance=0){
     const alignments=[];
     let lower=null,upper=null;
-    for(const other of design.parts){
+    for(const other of model.parts){
       if(Model.sameUnit(part,other) || !Display.visible(other))continue;
       if(part.operations||other.operations||Model.special(part)||Model.special(other)){
-        if(faces)for(const hit of (part.operations||other.operations?CutSolid:Solid).stops(part,other,k)){
+        if(faces)for(const hit of (part.operations||other.operations?CutSolid:Solid).stops(part,other,k,allowance)){
           if(hit.positive && (!upper||hit.at<upper.at))upper=hit;
           if(!hit.positive && (!lower||hit.at>lower.at))lower=hit;
         }
@@ -20472,9 +20513,9 @@ const Interaction=(()=>{
           {at:hi,side:2*k,other,edge:true,only:true},
           {at:lo,side:2*k+1,other,edge:true,only:true});
       }else if(faces){
-        if(lo<=part.p[k] && lo>=-600 && (!lower||lo>lower.at))
+        if(lo<=part.p[k]+allowance && lo>=-600 && (!lower||lo>lower.at))
           lower={at:lo,other,side:2*k+1};
-        if(hi>=part.p[k] && hi<=600 && (!upper||hi<upper.at))
+        if(hi>=part.p[k]-allowance && hi<=600 && (!upper||hi<upper.at))
           upper={at:hi,other,side:2*k};
       }
     }
@@ -20482,13 +20523,15 @@ const Interaction=(()=>{
   }
   // Cut faces also carry a marker. Only a point/edge plan has a translation.
   function isFeature(stop){return stop?.edge||!!stop?.match?.delta;}
-  function snap(part,k,position,scale,touch,edgeRange){
+  const featureRange=(scale,touch)=>Math.min(12,(touch?12:9)/scale);
+  const holdFactor=1.5;
+  function snap(model,part,k,position,scale,touch,edgeRange,landing=null){
     const faces=$('snap').checked,edges=$('snapEdges').checked;
     const points=$('snapPoints').checked;
     if(!faces&&!edges&&!points)return null;
-    const faceRange=Math.min(30,(touch?24:18)/scale);
+    const faceRange=Math.min(landing?.overlap?2:30,(touch?24:18)/scale);
     const tolerance=$('snapAdjust').checked?Math.min(2,(touch?15:10)/scale):0;
-    const {lower,upper,alignments}=stops(part,k,faces,edges);
+    const {lower,upper,alignments}=stops(model,part,k,faces,edges,landing?.overlap?2:0);
     const pointRange=points?edgeRange:-1;
     // Offsetting an oblique end also shifts its stop along the drag axis.
     // Allow a different distance only if the same surface is still first.
@@ -20496,18 +20539,18 @@ const Interaction=(()=>{
       const bound=at>part.p[k]?upper:lower;
       if(!bound||bound.other!==to.part||Math.abs(at-bound.at)>Math.max(pointRange,edgeRange))return false;
       const shifted={...part,p:part.p.map((x,j)=>j===k?x:x+(to.xyz[j]-from.xyz[j]))};
-      const limits=stops(shifted,k,true,false);
+      const limits=stops(model,shifted,k,true,false);
       const next=at>part.p[k]?limits.upper:limits.lower;
       return next?.other===bound.other&&Math.abs(next.at-at)<1e-7;
     }
     // A fast drag cannot cross the first solid face. Edge stops release
     // when the pointer moves on, so a board can slide along its neighbour.
     const barrier=lower&&position<=lower.at?lower:upper&&position>=upper.at?upper:null;
-    if(barrier){
+    if(barrier&&!landing){
       // At a hard face stop the named midpoint can coincide with the
       // contact. Keep the stop, but show the more precise point marker.
       if((points||edges)&&(tolerance||Model.special(part)||Model.special(barrier.other)||part.operations||barrier.other.operations)){
-        const s=PointSnap.along(design,part,k,barrier.at,pointRange,barrier.at,barrier.at,Display.hidden,edges?edgeRange:-1,tolerance,shiftedStop);
+        const s=PointSnap.along(model,part,k,barrier.at,pointRange,barrier.at,barrier.at,Display.hidden,edges?edgeRange:-1,tolerance,shiftedStop);
         if(s?.other===barrier.other)return {...s,stop:true};
       }
       return {...barrier,stop:true,priority:3};
@@ -20519,15 +20562,17 @@ const Interaction=(()=>{
       if(startGap && gap>startGap)continue;
       const candidate={...stop,priority:stop.edge?1:3,score:gap};
       if(gap>(stop.edge?edgeRange:faceRange)||!prefer(candidate,best))continue;
-      if(stop.edge){
+      if(stop.edge||landing){
         const delta=[0,0,0];delta[k]=stop.at-part.p[k];
-        if(Model.translated(design,part,delta).conflict)continue;
+        const placed=Model.translated(model,part,delta);
+        if(placed.conflict||placed.outside)continue;
       }
       best=candidate;
     }
-    if(points || edges && (tolerance||design.parts.some(p=>Model.round(p)||Model.special(p)||p.operations))){
-      const s=PointSnap.along(design,part,k,position,pointRange,
-        lower?.at??-600,upper?.at??600,Display.hidden,edges?edgeRange:-1,tolerance,shiftedStop);
+    if(points || edges && (tolerance||landing||model.parts.some(p=>Model.round(p)||Model.special(p)||p.operations))){
+      const s=PointSnap.along(model,part,k,position,pointRange,
+        landing?-600:lower?.at??-600,landing?600:upper?.at??600,Display.hidden,
+        edges?edgeRange:-1,tolerance,shiftedStop,landing);
       if(s&&prefer(s,best))return s;
     }
     return best;
@@ -20535,13 +20580,13 @@ const Interaction=(()=>{
   // All members share one translation. The first physical stop wins
   // across the group, otherwise use the closest eligible alignment.
   function slide(model,part,k,distance,scale,touch,held){
-    const featureRange=Math.min(12,(touch?12:9)/scale);
+    const range=featureRange(scale,touch);
     const parts=Model.members(model,part);
     const low=Math.max(...parts.map(p=>-600-p.p[k])),high=Math.min(...parts.map(p=>600-p.p[k]));
     let best=null;
     for(const b of parts){
       if(!Display.visible(b))continue;
-      const s=snap(b,k,b.p[k]+distance,scale,touch,featureRange);
+      const s=snap(design,b,k,b.p[k]+distance,scale,touch,range);
       if(!s)continue;
       const delta=s.at-b.p[k];
       if(delta<low||delta>high)continue;
@@ -20557,7 +20602,7 @@ const Interaction=(()=>{
       const gap=Math.abs(distance-held.delta);
       const closer=isFeature(best)&&Math.abs(distance-best.delta)<=gap;
       const member=parts.find(b=>b.id===held.member.id);
-      if(!closer&&gap<=1.5*featureRange&&member&&Display.visible(member)&&Display.visible(held.other)
+      if(!closer&&gap<=holdFactor*range&&member&&Display.visible(member)&&Display.visible(held.other)
           &&$(held.edge?'snapEdges':'snapPoints').checked){
         best={...held,member};
       }
@@ -20571,6 +20616,44 @@ const Interaction=(()=>{
     const conflict=design.parts.find(p=>!Model.sameUnit(part,p) && parts.some(b=>Model.overlaps(b,p)));
     const adjustments=shift.flatMap((value,j)=>j!==k&&Math.abs(value)>1e-7?[{axis:j,value}]:[]);
     return {stop:best,conflict,adjustments};
+  }
+  // A copy is a distinct group at the pointer, so its source remains a
+  // target. Test only the proposed landing, never the path leading to it.
+  function copySnap(batch,grip){
+    const {next:model,created}=batch,{axes,vectors,touch,held}=grip;
+    if(!$('snap').checked&&!$('snapEdges').checked&&!$('snapPoints').checked)return null;
+    const overlap=!!Model.translated(model,batch.copy,[0,0,0]).conflict;
+    // Resolve a small overshoot at the surface, but leave a copy travelling
+    // through a board visibly invalid until it reaches the other side.
+    const range=k=>Math.min(overlap?2:Infinity,featureRange(Math.hypot(...vectors[k]),touch));
+    let best=null,retained=null;
+    for(const [index,b] of created.entries()){
+      if(!Display.visible(grip.state.members[index]))continue;
+      for(const k of axes){
+        const across=axes.find(i=>i!==k),scale=Math.hypot(...vectors[k]);
+        const landing={overlap,across,range:across==null?0:range(across)};
+        const find=r=>snap(model,b,k,b.p[k],scale,touch,r,landing);
+        const hit=find(range(k));
+        if(hit&&prefer(hit,best))best={...hit,member:b,axis:k};
+        if(held?.member!==b.id||held.axis!==k||overlap||Math.abs(b.p[k]-held.at)>holdFactor*range(k))continue;
+        // Recheck the held feature, including collisions, at the new
+        // position of the other axis. Do not reuse old world coordinates.
+        const prior=find(holdFactor*range(k));
+        if(isFeature(prior)&&prior.other.id===held.other&&Math.abs(prior.at-held.at)<1e-7)
+          retained={...prior,member:b,axis:k};
+      }
+    }
+    if(retained&&(!isFeature(best)||retained.score<best.score))best=retained;
+    grip.held=isFeature(best)?{member:best.member.id,axis:best.axis,at:best.at,other:best.other.id}:null;
+    if(!best)return null;
+    const {member,axis,other,match,edge,side}=best;
+    const shift=match?.delta??[0,1,2].map(i=>i===axis?best.at-member.p[i]:0);
+    const placed={...member,p:Solid.add(member.p,shift)};
+    const mark=match??PointSnap.contactMark(member,placed,best,axis);
+    const name=match?.to.label??(edge?edgeNames:Model.labels)[side];
+    const surface=other.name+'の'+name+(best.only?'（接合なし）':'');
+    const adjustments=shift.flatMap((value,i)=>!axes.includes(i)&&Math.abs(value)>1e-7?[{axis:i,value}]:[]);
+    return {shift,mark,part:placed,surface,adjustments};
   }
   function attach(canvas){
     const pane=canvas.parentElement,pointers=new Map();
@@ -20854,7 +20937,7 @@ const Interaction=(()=>{
     $('fit').onclick=()=>{Display.pan(false);ResizeUI.clear();View.fit();paint();};
     for(const id of ['canvas','oldCanvas'])attach($(id));
   }
-  return {bind,connect,accept,rotate,duplicate,faceView,orient,get busy(){return !!livePointers?.size;},get preview(){return preview;}};
+  return {bind,connect,accept,rotate,duplicate,faceView,orient,copySnap,featureRange,holdFactor,get busy(){return !!livePointers?.size;},get preview(){return preview;}};
 })();
 
 "use strict";
@@ -21212,6 +21295,32 @@ const ResizeUI=(()=>{
     opts.dock={x:panel.offsetLeft,y:panel.offsetTop};
     if(frame)frame.dock=opts.dock;
   }
+  function readout(frame,value){
+    const label=$('sizeReadout');
+    label.hidden=!frame?.knob||!$('dimensions').checked;
+    if(label.hidden)return;
+    const text=(target.diameter?'φ':'')+value+' mm';
+    if(label.textContent!==text)label.textContent=text;
+    label.classList.toggle('original',!!drag?.original);
+    const width=$('sizeOverlay').clientWidth,height=$('sizeOverlay').clientHeight;
+    const rx=label.offsetWidth/2+4,ry=label.offsetHeight/2+4;
+    const {x,y}=frame.knob;
+    // Try both sides of the line. For an end-on view the projection can
+    // collapse to a point, so keep the value near the handle instead.
+    const {a,b,nx,ny}=frame.line??{a:[x,y],b:[x,y],nx:0,ny:-1};
+    const gap=Math.abs(nx)*rx+Math.abs(ny)*ry;
+    let best;
+    for(const t of [.5,.33,.67])for(const d of [gap,-gap,gap+42,-gap-42]){
+      const u=a[0]+t*(b[0]-a[0])+d*nx,v=a[1]+t*(b[1]-a[1])+d*ny;
+      const px=Math.max(rx,Math.min(width-rx,u)),py=Math.max(ry,Math.min(height-ry,v));
+      const coversKnob=Math.abs(px-x)<rx+24&&Math.abs(py-y)<ry+24;
+      const coversDock=frame.dock&&px+rx>frame.dock.x&&py+ry>frame.dock.y;
+      const score=Math.hypot(px-u,py-v)+Math.abs(t-.5)*80+(d<0?9:0)+Math.abs(d)
+        +(coversKnob?1000:0)+(coversDock?900:0);
+      if(!best||score<best.score)best={x:px,y:py,score};
+    }
+    place(label,best);
+  }
   function sync(frame){
     $('sizeStepLabel').hidden=!frame?.knob;
     const caption=$('nowLabel');
@@ -21219,11 +21328,13 @@ const ResizeUI=(()=>{
     caption.classList.toggle('limited',!!drag?.limited);
     const knob=$('sizeHandle');
     place(knob,frame?.knob);
+    const now=drag?.preview?.part.size[target.k]??target?.part.size[target.k];
+    readout(frame,now);
     if(!frame?.knob)return;
     knob.firstElementChild.style.transform='rotate('+frame.knob.angle+'rad)';
     knob.title=target.name+'をドラッグで変更';
     knob.setAttribute('aria-label',knob.title);
-    const before=target.part.size[target.k],now=drag?.preview?.part.size[target.k]??before;
+    const before=target.part.size[target.k];
     const delta=now-before;
     const title=$('dimensions').checked?target.name+'を変更':target.name+' '+now+' mm';
     caption.textContent=title+(delta?'　'+(delta>0?'+':'')+delta+' mm':'')+
@@ -21249,17 +21360,25 @@ const ResizeUI=(()=>{
     let value=Math.max(min,Math.min(max,requested));
     // Hidden parts still set collision limits. Never pull towards a
     // hidden face from a distance: require dragging past the fixed stop.
-    drag.both=$('snap').checked && requested>max && !!drag.limits.both;
-    const snap=other && $('snap').checked && part.size[k]<max && requested>part.size[k] &&
+    // Arm on departure, so starting a small edit remains possible. Use
+    // pointer travel before rounding to the selected dimension step.
+    const excursion=Math.abs(distance)/ppm;
+    const range=Interaction.featureRange(ppm,e.pointerType==='touch');
+    const enabled=$('snap').checked||$('snapEdges').checked||$('snapPoints').checked;
+    if(excursion>range)drag.departed=true;
+    drag.original=enabled&&drag.departed&&excursion<=range*(drag.original?Interaction.holdFactor:1);
+    drag.both=!drag.original && $('snap').checked && requested>max && !!drag.limits.both;
+    const snap=!drag.original && other && $('snap').checked && part.size[k]<max && requested>part.size[k] &&
       (max-requested)<=Math.min(10,10/ppm);
     const edges=$('snapEdges').checked,points=$('snapPoints').checked;
-    drag.match=!snap && !drag.both && (edges||points)
+    drag.match=!drag.original && !snap && !drag.both && (edges||points)
       ?Sizing.edgeSnap(design,target,drag.limits,part.size[k]+distance/ppm,Math.min(12,(e.pointerType==='touch'?13:9)/ppm),Display.hidden,edges,points)
       :null;
-    if(snap)value=max;
+    if(drag.original)value=part.size[k];
+    else if(snap)value=max;
     else if(drag.match)value=drag.match.value;
-    drag.limited=!snap && !drag.both && !drag.match && requested!==value;
-    drag.notice=drag.both?'両端を合わせる（反対側も0.5 mm）':snap?'面に吸着':
+    drag.limited=!drag.original && !snap && !drag.both && !drag.match && requested!==value;
+    drag.notice=drag.original?'元の寸法に吸着':drag.both?'両端を合わせる（反対側も0.5 mm）':snap?'面に吸着':
       drag.match?edgeLabel(drag.match,target)+'に吸着':drag.limited?(requested>max&&max<600?'これ以上伸ばせません':'寸法の限界'):'';
     const b=drag.both?drag.limits.both:Sizing.resized(target,value);
     const model={...design,parts:design.parts.map(p=>p===part?b:p)};
@@ -23511,7 +23630,7 @@ function cleanStart(empty){
   }
   clearDrafts();resetCutAdvice();stop(true);design=next;selected=design.load.part;reference=null;result=null;refResult=null;
   Display.reset();View.resetFrame();Workspace.changed(empty?'自由設計を開始':'本立てのテンプレートを開く');renderStockForm();
-  $('kind').value='back';$('edit').open=false;$('standForm').querySelector('details').open=!!StudentUI;DesignSidebar.show();$('deform').checked=false;
+  $('kind').value='back';$('edit').open=false;$('standForm').querySelector('details').open=!!StudentUI;DesignSidebar.show();ResultUI.reset();
   document.querySelector('.tools').scrollTop=0;
   refresh();status(empty?'「部品を追加」から自由設計を始めましょう。':'本立てのテンプレートを開きました。');
 }
