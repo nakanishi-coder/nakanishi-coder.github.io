@@ -151,6 +151,7 @@ body[data-mode=strength] .scenes canvas{height:clamp(270px,calc(100dvh - var(--c
 #force:invalid,#height:invalid{border:2px solid #b34d28}
 .comparison{border-top:1px solid var(--border);padding:12px 16px}
 #learning{margin:9px 0;display:grid;gap:5px;line-height:1.45;font-size:14px}
+#learning:empty,#stressHint:empty{display:none}
 #learning strong{color:#075f5e}#learning .warn{color:#993e1d}
 #advanced{margin-bottom:6px}
 #jointOverview tbody tr{cursor:pointer}
@@ -365,7 +366,7 @@ body[data-mode=strength] #canvas{scroll-margin:calc(var(--chrome) + 10px) 0 48px
 .memberSizes:has([hidden]){grid-template-columns:1fr 1fr}
 .memberOrientation>span{white-space:nowrap}
 #memberAxes,#memberName{flex:1}
-#memberError,#shapeInfo{font-size:13px;line-height:1.55;color:#385765}
+#memberError{font-size:13px;line-height:1.55;color:#385765}
 #memberCreate{width:100%;min-height:46px;background:var(--ui);border-color:var(--ui);color:white;font-size:16px}
 #memberCancel,#useStock{color:#075f5e;font-size:14px}
 #rodNotice{line-height:1.45;max-width:60%}
@@ -1195,7 +1196,7 @@ body[data-turning] #nowLabel{max-width:calc(100% - 116px);background:#fff;border
 body[data-turning] #nowLabel.invalid{color:#943005;background:#fff1e3;border-color:#daac85}
 #turnBar,#spinAxes,.spinEntry,.spinActions,.spinCheck,.spinAdjust,.spinView,#spinBird,#angleQuick{display:flex;align-items:center}
 #turnBar{border-top:1px solid #ccdcdc;gap:14px;padding:9px 14px;flex-wrap:wrap}
-#turnBar button,#turnBar input,#turnPanel button,#turnPanel select{min-height:44px}
+#turnBar button,#spinAngle,#turnPanel button,#turnPanel select{min-height:44px}
 #spinAxes{gap:4px;font-size:14px}
 #spinAxes span{margin-right:5px}
 #spinAxes button{min-width:46px;font-size:16px;color:var(--tint);font-weight:750}
@@ -1209,7 +1210,26 @@ body[data-turning] #nowLabel.invalid{color:#943005;background:#fff1e3;border-col
 #turnName{font-size:14px;color:var(--ui);text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 #turnPanel label{font-size:14px;font-weight:600}
 #spinPivot{margin-top:7px}
-.spinCheck{margin-top:10px;gap:6px;min-height:36px}
+.spinCheck{gap:6px;min-height:44px;font-size:14px;white-space:nowrap;cursor:pointer}
+.spinCheck input{margin:0;width:19px;height:19px}
+@container stage (max-width:845px){
+  #turnBar{gap:5px 9px;padding:6px 9px}
+  #spinAxes span{display:none}
+  #spinAxes button{min-width:40px;padding:5px}
+  #spinAngle{width:74px}
+  #spinApply,#spinCancel{padding-inline:10px}
+  .spinCheck{font-size:13px}
+}
+@container stage (max-width:680px){
+  #turnBar{display:grid;grid-template-columns:auto 1fr auto;column-gap:10px}
+  #turnBar .spinActions{grid-column:3;grid-row:1}
+  #turnBar .spinCheck{min-height:36px}
+}
+@container stage (max-width:420px){
+  #turnBar{grid-template-columns:auto 1fr}
+  #turnBar .spinActions{grid-column:1/-1;grid-row:3;width:100%}
+  .spinActions button{flex:1}
+}
 .spinAdjust{gap:9px;margin:8px 0}
 .spinAdjust button{min-width:64px}
 #angleSlide{width:100%;min-width:0;accent-color:var(--teal);padding:0}
@@ -1224,18 +1244,45 @@ body[data-turning] #nowLabel.invalid{color:#943005;background:#fff1e3;border-col
 #spinBird svg{width:18px;height:18px;stroke:currentColor;stroke-linejoin:round;stroke-width:1.7;fill:none}
 #spinNote{margin:14px;padding:12px 14px;border-radius:7px;background:#eaf6f4;color:#075b55;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
 #spinNote.invalid{background:#fff0e3;color:#93300e}
-@container stage (max-width:600px){
-  #turnBar{gap:6px;padding:7px}
-  #spinAxes span{display:none}
-  #spinAxes button{min-width:40px;padding:5px}
-  #spinAngle{width:78px}
-  #spinApply,#spinCancel{padding-inline:9px}
+
+body[data-copying] :is(.designActions,.dragBar,.tools>:not(#copyPanel),#dimensionChoice){display:none!important}
+body[data-copying] .files{opacity:.46}
+body[data-copying] .tools>#copyPanel{display:block}
+body[data-copying] #nowLabel.invalid{color:#8c2f14;background:#fff1e7;border:1px solid #ddae93;border-radius:5px}
+#copyPanel .bar,.copyOptions,#copyBar,.copyOffsets,.copyOffsets label,.copyActions{display:flex;align-items:center;gap:8px}
+#copyPanel .bar,.copyOptions,#copyBar{justify-content:space-between}
+#copyTitle,#copyBar button{white-space:nowrap}
+#copyName{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ui)}
+#copyPanel .control h3{margin:0 0 10px;font-size:15px}
+#copyPanel p{margin:10px 0 0;line-height:1.65;font-size:14px}
+#copyPanel #copyNote{border-radius:6px;background:#edf5ff;color:#174975;padding:10px 12px;margin:0 0 10px}
+#copyPanel #copyNote.error{background:#fff0e6;color:#9c3215}
+#copyPanel button,#copyBar button,#copyBar input[type=number]{min-height:44px}
+.copyMethods{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#copyFree{grid-column:1/-1}
+#copyBar{padding:8px 12px;border-top:1px solid var(--stroke,#ccdcdc);flex-wrap:wrap}
+.copyOffsets{gap:12px}
+.copyOffsets label{font-size:16px;font-weight:700;gap:5px}
+.copyOffsets label:first-child{color:#ae3c29}
+.copyOffsets label:nth-child(2){color:#116f3a}
+.copyOffsets label:nth-child(3){color:#245fba}
+.copyOffsets input{width:85px;font-size:16px;text-align:center;padding-inline:4px}
+#copyApply{background:var(--ui);color:white;border-color:var(--ui)}
+@container stage (max-width:740px){
+  #copyBar{gap:5px;padding:6px 9px}
+  .copyOffsets{gap:7px}
+  .copyOffsets input{width:72px}
+  .copyActions button{padding-inline:8px}
 }
-@container stage (max-width:405px){
-  #turnBar{justify-content:space-between}
-  #spinAxes span{display:inline;font-size:13px}
-  .spinActions{width:100%}
-  .spinActions button{flex:1}
+@container stage (max-width:625px){
+  .copyActions{margin-left:auto}
+  .copyOffsets{width:100%}
+  .copyOffsets label,.copyOffsets input{min-width:0;flex:1}
+}
+@container stage (max-width:365px){
+  #copyBar .spinCheck{font-size:12px;gap:3px}
+  .copyActions{gap:4px}
+  .copyActions button{font-size:13px;padding-inline:5px}
 }
 
 body[data-travel] :is(.files,.modes,.designActions,#quickTools,#pointOpen,#workPrefs)[inert]{opacity:.5}
@@ -1643,7 +1690,6 @@ body[data-mode=strength] #jointPanel,
 #analysisSettings #analysisMode{font-size:14px;min-width:185px;margin:0}
 #analysisSettings #meshInfo{padding:0;margin:6px 0 0;line-height:1.5;font-size:13px}
 #meshInfo:empty{display:none}
-#shapeInfo{padding:0 14px 10px;font-size:13px;line-height:1.45}
 #fixedKey,#loadKey{display:inline-flex;align-items:center;gap:5px}
 #fixedKey{color:#075772;margin-right:12px}
 #loadKey{color:#a53512}
@@ -1963,7 +2009,7 @@ body[data-mode=strength] .tools .runbar{background:white}
 main .stage #visibilityOpen,.tools .boundaryHead button{color:var(--accent);border-color:var(--outline);background:white}
 main .tools .conditionList .studentCondition{border-color:var(--stroke);color:var(--ink)}
 main .tools .studentCondition :is(strong,small){color:var(--ink)}
-main .tools .studentCondition em,main #meshInfo,main #shapeInfo,.tools .studentJointNote,.tools .studentExamples summary{color:var(--muted)}
+main .tools .studentCondition em,main #meshInfo,.tools .studentJointNote,.tools .studentExamples summary{color:var(--muted)}
 main .tools #run.reviewInput{background:#fff1e8;color:#8d2309;border-color:#ad3b19}
 #caseCompare{background:var(--paper);border-bottom:1px solid var(--stroke);padding:0 16px}
 #caseCompare.different{background:#fff1cf;color:#722f00}
@@ -2110,7 +2156,7 @@ main #sizeOverlay .dimValue:is(:hover,:focus-visible,.active){box-shadow:none;ou
 body[data-mode=strength] .stage:has(#caseCompare:not([hidden])) #resultArea .stressPeaks button{padding-block:5px}
 #comparePlans article,#comparePlans section,#comparePlans :is(ul,li){border-color:var(--stroke)}
 main #stockBoard p,body main .tools .control p:is(#lotOverview,#stockHelp),main .tools #stockMessage:not(:empty){color:var(--muted)}
-body .tools #analysisSettings #meshInfo,body #shapeInfo{color:var(--muted)}
+body .tools #analysisSettings #meshInfo{color:var(--muted)}
 body :is(#measureOpen,#checkDesign,#arrangeOpen) svg{stroke:currentColor}
 body[data-mode=design] .stage .dragBar #prefsOpen{color:var(--ink);background:white}
 body #filesPanel button:hover{color:var(--accent)}
@@ -2755,12 +2801,24 @@ body[data-maximized][data-mode=strength] main .stage #scenes.compare :is(#canvas
   <div id="pointNote" role="status"></div>
 </div>
 <div id="cutBar" class="extension" hidden><span id="cutGuide"></span><button id="cutCancel">キャンセル</button><button class="primary" id="cutApply">確定</button></div>
+<div id="copyBar" hidden role="group" aria-label="複製先の移動量">
+  <div class="copyOffsets">
+    <label>X<input type="number" id="copy0" step="any" inputmode="decimal" aria-label="複製のX移動量（mm）"></label>
+    <label>Y<input type="number" id="copy1" step="any" inputmode="decimal" aria-label="複製のY移動量（mm）"></label>
+    <label>Z<input type="number" id="copy2" step="any" inputmode="decimal" aria-label="複製のZ移動量（mm）"></label>
+    <span>mm</span>
+  </div>
+  <label class="spinCheck"><input type="checkbox" id="copyAuto" checked aria-label="複製先で離して確定">離して確定</label>
+  <div class="copyActions"><button id="copyCancel">キャンセル</button><button class="primary" id="copyApply" disabled>ここに複製</button></div>
+</div>
 <div id="turnBar" hidden role="group" aria-label="部材の回転">
   <div id="spinAxes" role="group" aria-label="回転軸">
     <span>回転軸</span>
     <button aria-label="X軸で回転">X</button><button aria-label="Y軸で回転">Y</button><button aria-label="Z軸で回転">Z</button>
   </div>
   <label class="spinEntry"><input type="number" id="spinAngle" aria-label="今の向きから回す角度" required step="any" min="-360" max="360">°</label>
+  <label class="spinCheck"><input type="checkbox" id="spinSnap" checked>15°ごとに吸着</label>
+  <label class="spinCheck"><input type="checkbox" id="spinAuto" checked aria-label="回転リングを離して確定">離して確定</label>
   <div class="spinActions"><button id="spinCancel">キャンセル</button><button id="spinApply">確定</button></div>
 </div>
 <div class="dragBar" data-show="design">
@@ -2783,7 +2841,7 @@ body[data-maximized][data-mode=strength] main .stage #scenes.compare :is(#canvas
     <fieldset><legend>吸着する場所</legend>
       <label><input type="checkbox" id="snap" checked>面に吸着</label>
       <label><input type="checkbox" id="snapEdges" checked>辺に吸着</label>
-      <label><input type="checkbox" id="snapPoints">点に吸着（頂点・中点・中心）</label>
+      <label><input type="checkbox" id="snapPoints" checked>点に吸着（頂点・中点・中心）</label>
       <label><input type="checkbox" id="snapAdjust" checked>辺・点のずれを補正（最大 2 mm）</label>
     </fieldset>
     <fieldset id="displayPrefs"><legend>作業台に表示</legend>
@@ -2892,7 +2950,6 @@ body[data-maximized][data-mode=strength] main .stage #scenes.compare :is(#canvas
   <div class="control">
     <label for="spinPivot">回転の中心</label>
     <select id="spinPivot"></select>
-    <label class="spinCheck"><input type="checkbox" id="spinSnap" checked>15° ごとに吸着</label>
   </div>
   <div class="control">
     <label for="angleSlide">角度を調整</label>
@@ -2907,6 +2964,26 @@ body[data-maximized][data-mode=strength] main .stage #scenes.compare :is(#canvas
     </button>
   </div>
   <p id="spinNote" role="status"></p>
+</section>
+<section id="copyPanel" hidden aria-labelledby="copyTitle">
+  <div class="bar"><h2 id="copyTitle">部材を複製</h2><strong id="copyName"></strong></div>
+  <div class="control">
+    <h3>複製先を決める</h3>
+    <p id="copyNote" role="status"></p>
+    <div class="copyOptions">
+      <label class="spinCheck"><input type="checkbox" id="copySnap" checked>部材の端に吸着</label>
+      <button id="copyReset">位置を戻す</button>
+    </div>
+    <p>赤い破線はほかの部材との重なりです。青い破線になるまで動かせます。</p>
+    <p>何度かに分けて動かすときは「離して確定」をオフにします。移動量を入力したときは「ここに複製」を押します。</p>
+  </div>
+  <div class="control">
+    <h3>ほかの複製方法</h3>
+    <div class="copyMethods">
+      <button id="copyPoint">点を指定</button><button id="copyRepeat">連続複製</button>
+      <button id="copyFree">空いている場所に複製</button>
+    </div>
+  </div>
 </section>
 <section id="cutPanel" class="extension" hidden>
   <div class="bar"><h2 id="cutPanelHeading">面を加工</h2><b id="cutName"></b></div>
@@ -3281,7 +3358,6 @@ body[data-maximized][data-mode=strength] main .stage #scenes.compare :is(#canvas
 <div class="extActions"><button id="trialAdd">比較して記録</button><button id="trialRemove">記録を外す</button></div>
 <output id="trialReport"></output></details>
 </details></section>
-<p id="shapeInfo" hidden>丸棒と斜めの部材は形に沿って分割します。机には平らな接触面を固定します。曲面や切り口の応力は分割の細かさで変わります。</p>
 <details class="notes"><summary>解析の条件と試作範囲</summary><p>解析モードは分割の細かさと要素数の上限を決めます。作品の形によって要素数は変わります。計算に時間がかかるときは「軽量」を試してください。自動選択のメモリ上限は端末の情報をもとに決めた目安です。現在の空き容量は測っていません。</p><p>部材を8節点の立体要素で分割し、小さな変形を仮定して端末内で計算します。「机との接触面すべて」は完全固定です。ピンは線または点の3方向の移動を止めます。ローラーは面・線・点のうち選んだ範囲で、指定した1方向の移動だけを止めます。自重は入力密度と分割後の体積から計算します。木材の方向による硬さの違いを考慮します。</p><p>試験条件が一致して「試験値を使う」を選んだ方向は、接合部のずれをばねで表します。それ以外は一体接合として扱います。丸棒の側面を直接固定すると、円周の4分の1を長さ全体で固定します。釘・接着剤の選択を製作条件として保存します。木目方向の垂直応力は、圧縮を負、引張を正で表示します。「要素ごと」は中心の値、加工境界では残る木材の平均値を使います。「節点平均」は積分点から節点に外挿し、加工境界では残る形の頂点で計算します。別の部材とは平均しません。最大値には板の内部も含みます。「位置を見る」で視点が変わり、板の裏や内部の位置も印で示します。接合部では材料・製作条件・荷重方向が合う試験記録と負担を比較できます。</p><p>比較では作品ごとに最大圧縮と最大引張を目盛りの両端に表示します。同じ応力には同じ色を使い、変形倍率もそろえます。形状・支持・荷重を変更したら再解析してください。</p></details>
 </div>
 <div class="runbar" data-show="strength"><button id="run">解析する</button></div>
@@ -8476,7 +8552,7 @@ const Classroom=(()=>{
       if(e.key!=='Escape'||e.isComposing||e.defaultPrevented||!document.body.hasAttribute('data-maximized'))return;
       if(q('dialog[open]')||!$('prefsPanel').hidden||!$('visibilityPanel').hidden||!$('fitPrompt').hidden)return;
       if(Workspace.pick||Arrangement.open||MeasureUI.active||DesignReview.active||Interaction.busy)return;
-      if(DirectCut.active||TurnUI.active||TravelUI.editing||PointUI.active||e.target.closest('input,select,textarea'))return;
+      if(DirectCut.active||TurnUI.active||CopyUI.active||TravelUI.editing||PointUI.active||e.target.closest('input,select,textarea'))return;
       e.preventDefault();toggle();
     },true);
     sync();
@@ -11970,7 +12046,7 @@ const Stress=(()=>{
     if(a||!b)drawRange($('currentStressRange'),a,bound);
     $('stressHint').textContent=!bound?'この範囲に表示する応力はありません。':
       shear?'木目に直角な面をずらす働きです。白、黄、紫の順に大きくなります。':
-      mode==='both'?'青は圧縮（−）、白はゼロ、赤は引張（＋）。「位置を見る」で最大の場所に視点を向けます。':
+      mode==='both'?'':
       mode==='tension'?'赤は引張（＋）、白はゼロ、灰色は圧縮です。':'青は圧縮（−）、白はゼロ、灰色は引張です。';
   }
   function markers(ctx,r,point,amp,width,height,labels=[]){
@@ -15500,7 +15576,7 @@ const View = (() => {
     if(opts.moveAxes && (board||opts.moveAxes.align!=null)){
       // With no alignment base, leave a reference in the work area.
       const center=board?point(board.p.map((v,k)=>v+board.size[k]/2)):[width/2,height/2];
-      Object.assign(opts.moveAxes,{center,axes,scale,width,height});
+      Object.assign(opts.moveAxes,{center,axes,scale,width,height,parts:m.parts});
     }
     if(issue)markIssue(ctx,issue,m.parts,normal,point,path);
     if(colors&&!result&&!machined){
@@ -16330,6 +16406,7 @@ const QuickTools=(()=>{
     if(k==='work')return DirectCut.open(face.surface.id,-1,face);
     if(k==='part')return selectPart();
     if(k==='spin')return TurnUI.open();
+    if(k==='copy')return CopyUI.open();
     if(k==='move'){
       reset();$('move0').click();
       status(current()?.locked?'この部材は固定中です。動かす部材を選ぶか、固定を解除してください。':
@@ -17186,7 +17263,7 @@ const Studio=(()=>{
     if(contacts.added)s.note+='　接着剤の接合 ＋'+contacts.added+' か所';
   }
   function commit(s,label){
-    const model=s.next,part=s.batch?.copy??s.part;
+    const model=s.next,part=s.part;
     close();ResizeUI.clear();View.keepPivot(model.parts);
     design=model;selected=part.id;QuickTools.selectPart();touch(label);
   }
@@ -17199,31 +17276,6 @@ const Studio=(()=>{
       const patch=Solid.joint(shape(a),shape(b));
       if(patch)tint(ctx,point,{pts:patch.poly},'#d46600');
     }
-  }
-  function copy(s){
-    const source=s.part;
-    const mode=field('copyMode','複製の方法',[
-      ['free','空いている場所'],['delta','移動量を指定'],['point','点を指定'],['repeat','連続複製']
-    ],'free');
-    const delta=[0,1,2].map(k=>field('copy'+k,'XYZ'[k]+' の移動量（mm）',null,0));
-    s.build=()=>{
-      const kind=mode.value;
-      delta.forEach(c=>c.parentElement.hidden=kind!=='delta');
-      s.batch=null;s.ids=new Set([source.id]);
-      const direct=['free','delta'].includes(kind);
-      const label=direct?'複製する':'次へ';
-      if($('studioApply').textContent!==label)$('studioApply').textContent=label;
-      s.note=kind==='point'?'複製元と置きたい場所の点を順に選びます。':kind==='repeat'?'方向、間隔、組数を指定します。':'緑が追加される部品です。';
-      if(!direct)return;
-      s.batch=kind==='delta'?Placement.copyAt(design,source,delta.map(c=>c.valueAsNumber)):Placement.duplicate(design,new Set([source.id]));
-      s.ids=new Set(s.batch.batches.keys());s.next=s.batch.next;
-    };
-    s.accept=()=>{
-      if(mode.value==='point'){close();PointUI.start(true);}
-      else if(mode.value==='repeat'){close();$('arrangeOpen').click();$('repeatTab').click();}
-      else commit(s,source.name+'を複製しました。');
-    };
-    return '複製　'+source.name;
   }
   function align(s){
     const {axis,anchor,action,ids}=s.params;
@@ -17356,7 +17408,7 @@ const Studio=(()=>{
       close();s.params.finish(next);
     });
   }
-  const tools={depth,mate,align,copy,section,explode,history,insert};
+  const tools={depth,mate,align,section,explode,history,insert};
   function bind(){
     MateUI.bind();
     canvas=$('studioCanvas');options=$('studioOptions');dialog=$('studio');
@@ -17453,7 +17505,22 @@ const TurnRing=(()=>{
     g.previous=a;
     return g.delta;
   }
-  function draw(ctx,f,degrees){
+  // Use the unsnapped pointer angle throughout the drag. Once a tick catches,
+  // allow more travel to leave it than to enter it, on all input devices.
+  function snap(value,previous,held){
+    const withinHold=tick=>Math.abs(value-tick)<=6+1e-9;
+    if(held!=null&&withinHold(held))return held;
+    // A quick sweep can skip the entire capture zone between two events.
+    // Only the last crossed tick can catch, and only inside its release zone.
+    if(previous!=null&&value!==previous){
+      const increasing=value>previous;
+      const crossed=(increasing?Math.floor(value/15):Math.ceil(value/15))*15;
+      if((increasing?crossed>previous:crossed<previous)&&withinHold(crossed))return crossed;
+    }
+    const nearest=Math.round(value/15)*15;
+    return Math.abs(value-nearest)<=4+1e-9?nearest:null;
+  }
+  function draw(ctx,f,degrees,snapped){
     const {axis,x,y,n,point,near,edge,radius:r,tangent}=f;
     // Keep zero and all ticks on the projected world axes. In the six
     // straight-on presets zero points right. Dragging uses only the change
@@ -17468,6 +17535,10 @@ const TurnRing=(()=>{
       ctx.beginPath();ctx.arc(...p,size,0,Math.PI*2);
       ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();
     };
+    const grip=(p,size)=>{
+      if(snapped)dot(p,size+5,white,color);
+      dot(p,size,color);
+    };
     const arrow=(p,q)=>{
       const a=Math.atan2(q[1]-p[1],q[0]-p[0]);
       ctx.save();ctx.translate(...q);ctx.rotate(a);
@@ -17479,7 +17550,7 @@ const TurnRing=(()=>{
       const at=d=>[x+d*tangent[0],y+d*tangent[1]];
       line(at(-r),at(r),white,8);line(at(-r),at(r),color,3);
       arrow(at(r-14),at(r));arrow(at(14-r),at(-r));
-      for(const t of [-.55,.55])dot(at(r*t),9,color);
+      for(const t of [-.55,.55])grip(at(r*t),9);
       const p=at(r+13);ctx.font='bold 16px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.strokeStyle=white;ctx.lineWidth=3;ctx.strokeText('＋',...p);ctx.fillStyle=color;ctx.fillText('＋',...p);
     }else{
@@ -17533,7 +17604,7 @@ const TurnRing=(()=>{
     }
     if(!edge){
       const handle=point(zero+degrees*rad);
-      dot(handle,12,color);dot(handle,3,white);
+      grip(handle,12);dot(handle,3,white);
     }
     dot([x,y],6,color);
     const label=(axial?(n[2]>0?'⊙ ':'⊗ '):'')+'+'+'XYZ'[axis];
@@ -17544,7 +17615,7 @@ const TurnRing=(()=>{
     }
     ctx.restore();
   }
-  return {frame,start,advance,draw,colors};
+  return {frame,start,advance,snap,draw,colors};
 })();
 
 "use strict";
@@ -17578,8 +17649,12 @@ const TurnUI=(()=>{
     document.querySelector('.files').inert=true;
     tools.scrollTop=0;
     selectAxis(axis);
-    status('回転中です。「確定」で反映し、「キャンセル」で元の配置に戻します。');
+    explain();
     if(many||$('canvas').getBoundingClientRect().bottom<90)window.scrollTo(0,0);
+  }
+  function explain(){
+    status($('spinAuto').checked?'リングを離すと確定します。角度を入力したときは「確定」を押します。':'リングを持ち直せます。「確定」で反映し、「キャンセル」で元の配置に戻します。');
+    Workspace.guide();
   }
   function close(){
     const scroll=s.scroll;s=null;
@@ -17611,9 +17686,10 @@ const TurnUI=(()=>{
     $('spinAxisName').textContent=directions[k]+' '+'XYZ'[k]+' 軸';
     update();
   }
-  function update(reset=false){
+  function update(reset=false,snapped=false){
     if(!s)return;
     if(s.model!==design){cancel();return;}
+    s.snapped=snapped;
     const a=angle(),pivot=$('spinPivot').value;
     const bits=[.5,.5,.5];bits[Stock.axes(s.part)[0]]=pivot==='a'?0:1;
     s.origin=pivot==='center'?Solid.mean(s.members.map(Solid.center)):
@@ -17638,21 +17714,30 @@ const TurnUI=(()=>{
     $('spinNote').textContent=s.error||(s.next?s.note+(reset?'':'　破線は回転前の位置です。'):'');
     paint();
   }
-  function setAngle(value){
-    $('spinAngle').value=clamp(value);update();
+  function setAngle(value,snapped=false){
+    $('spinAngle').value=clamp(value);update(false,snapped);
+  }
+  function dragAngle(grip,value){
+    const held=$('spinSnap').checked?TurnRing.snap(value,grip.raw,grip.held):null;
+    grip.raw=value;grip.held=held;
+    const a=held??+value.toFixed(1);
+    if(a!==s.degrees||s.reset||s.snapped!==(held!=null))setAngle(a,held!=null);
+    else if(grip===s.slider)$('angleSlide').value=a;
   }
   function down(x,y,touch){
     if(!s)return null;
     const grip=TurnRing.start(s.frame,x,y,touch);
     if(!grip)return null;
-    return Object.assign(grip,{state:s,initial:s.degrees,reset:s.reset});
+    return Object.assign(grip,{state:s,initial:s.degrees,reset:s.reset,raw:s.degrees});
   }
   function move(grip,x,y){
     if(!s||grip.state!==s||s.axis!==grip.f.axis)return;
-    const value=clamp(grip.initial+TurnRing.advance(grip,x,y));
-    const near=Math.round(value/15)*15;
-    const a=$('spinSnap').checked&&Math.abs(near-value)<3?near:+value.toFixed(1);
-    if(a!==s.degrees||s.reset)setAngle(a);
+    dragAngle(grip,clamp(grip.initial+TurnRing.advance(grip,x,y)));
+  }
+  function release(grip){
+    if(!s||s!==grip.state||s.axis!==grip.f.axis||!$('spinAuto').checked||s.degrees===grip.initial)return;
+    if(s.error){status(s.error+'　角度を調整するか、キャンセルしてください。',true);return;}
+    if(s.next)apply();
   }
   function abort(grip){
     if(!s||s!==grip.state)return;
@@ -17673,7 +17758,7 @@ const TurnUI=(()=>{
     const canvas=$('canvas');
     const f=s.frame=TurnRing.frame(point(s.origin),s.axis,proj,normal,canvas.clientWidth,canvas.clientHeight);
     const label=$('nowLabel');
-    label.textContent=(s.error?'要確認　':'')+s.part.name+'　'+'XYZ'[s.axis]+' 軸　'+(s.degrees>0?'＋':'')+s.degrees+'°';
+    label.textContent=(s.error?'要確認　':'')+s.part.name+'　'+'XYZ'[s.axis]+' 軸　'+(s.degrees>0?'＋':'')+s.degrees+'°'+(s.snapped?'　吸着':'');
     label.classList.toggle('invalid',!!s.error);
     label.dataset.view=viewpoint(normal);
     if(!s.next&&!s.error){
@@ -17682,14 +17767,14 @@ const TurnUI=(()=>{
     }
     const facing=normal[s.axis]>0;
     $('spinDirection').textContent=f.edge?'横から見ています':facing?'＋は反時計回り':'＋は時計回り';
-    TurnRing.draw(ctx,f,s.degrees);
+    TurnRing.draw(ctx,f,s.degrees,s.snapped);
   }
   function guide(){
     if(s.error)return s.error;
     if(s.frame&&(s.frame.x<0||s.frame.x>s.frame.w||s.frame.y<0||s.frame.y>s.frame.h))
       return '回転の中心が画面外です。「全体」を押すか、表示を平行移動してください。';
     if(s.frame?.edge)return '線に沿ってドラッグで回転　「斜め上から見る」でリングを表示';
-    return 'リングで部材を回転　背景で視点を回転'+(s.next?'　Enter で確定':'');
+    return ($('spinAuto').checked?'リングを離して確定':'リングで部材を回転')+'　背景で視点を回転'+(s.next?'　Enter で確定':'');
   }
   function configure(opts){
     s.hidden=opts.hidden;
@@ -17708,7 +17793,20 @@ const TurnUI=(()=>{
     $('stageTitle').after($('spinBird'));
     $('selectionAngle').onclick=()=>open(true);
     $('spinAngle').oninput=()=>update();
-    $('angleSlide').oninput=e=>setAngle(e.target.valueAsNumber);
+    $('spinAuto').onchange=explain;
+    $('spinSnap').onchange=()=>{if(s){s.snapped=false;paint();}};
+    const slide=$('angleSlide');
+    slide.onpointerdown=e=>{
+      if(s&&e.button===0)s.slider={id:e.pointerId};
+    };
+    const endSlide=e=>{if(s?.slider?.id===e.pointerId)s.slider=null;};
+    window.addEventListener('pointerup',endSlide,true);
+    window.addEventListener('pointercancel',endSlide,true);
+    slide.onblur=()=>{if(s)s.slider=null;};
+    slide.oninput=()=>{
+      if(s?.slider)dragAngle(s.slider,slide.valueAsNumber);
+      else setAngle(slide.valueAsNumber); // keyboard steps stay exact
+    };
     $('spinPivot').onchange=()=>update();
     $('spinBack').onclick=()=>setAngle((angle()||0)-90);
     $('spinForward').onclick=()=>setAngle((angle()||0)+90);
@@ -17717,7 +17815,174 @@ const TurnUI=(()=>{
     $('spinBird').onclick=()=>{Display.pan(false);Interaction.orient(-Math.PI/4,Math.asin(1/Math.sqrt(3)));};
     $('spinCancel').onclick=cancel;$('spinApply').onclick=apply;
   }
-  return {bind,open,cancel,down,move,abort,configure,guide,get active(){return !!s;}};
+  return {bind,open,cancel,down,move,release,abort,configure,guide,get active(){return !!s;}};
+})();
+
+"use strict";
+// A copy lives in a preview model until the user chooses a valid destination.
+// Project pointer travel from the start of each gesture, never from a snapped frame.
+const CopyUI=(()=>{
+  let s=null;
+  const fields=()=>[0,1,2].map(k=>$('copy'+k));
+  const format=x=>String(+x.toFixed(4));
+  function open(){
+    if(s||Workspace.mode!=='design'||Interaction.busy||!commitDrafts()||!current())return;
+    const part=current(),members=Model.members(design,part);
+    if(design.parts.length+members.length>12){status('部材は12個までです。',true);return;}
+    Workbench.close();Display.pan(false);DesignReview.close();$('viewTool').click();QuickTools.reset();
+    s={model:design,part,members,scroll:document.querySelector('.tools').scrollTop};
+    document.body.dataset.copying='true';
+    $('copyBar').hidden=$('copyPanel').hidden=false;
+    document.querySelector('.files').inert=true;
+    document.querySelector('.tools').scrollTop=0;
+    $('copyName').textContent=members.length===1?part.name:'グループ '+part.group+'（'+members.length+' 個）';
+    preview([0,0,0]);
+    status('矢印か部材をドラッグしてください。ほかの部材を通り抜けられます。');
+    if($('canvas').closest('.stage').getBoundingClientRect().top<document.querySelector('header').getBoundingClientRect().bottom)window.scrollTo(0,0);
+  }
+  function close(){
+    const scroll=s.scroll;s=null;
+    delete document.body.dataset.copying;
+    $('copyBar').hidden=$('copyPanel').hidden=true;
+    $('nowLabel').classList.remove('invalid');
+    document.querySelector('.files').inert=false;
+    document.querySelector('.tools').scrollTop=scroll;
+    Display.pan(false);QuickTools.selectPart();
+  }
+  function cancel(){
+    if(!s)return;
+    close();status('複製を取り消しました。');
+  }
+  function apply(){
+    if(!s||design!==s.model||Interaction.busy||!s.valid)return;
+    const {batch,part,note}=s;
+    close();View.keepPivot(batch.next.parts);
+    design=batch.next;selected=batch.copy.id;
+    touch(part.name+'を複製しました。'+note);
+  }
+  function preview(delta,typing=false,aligned=''){
+    s.valid=false;s.error='';s.note='';s.bad=new Set();s.batch=s.next=null;
+    if(!typing)fields().forEach((field,k)=>{field.value=format(delta[k]);});
+    try{
+      if(!delta.every(Number.isFinite))throw Error('移動量を数値で入力してください。');
+      s.delta=delta;
+      if(delta.some(x=>x!==0)){
+        s.batch=Placement.copyAt(s.model,s.part,delta);
+        s.ids=new Set(s.batch.batches.keys());s.next=s.batch.next;
+        Studio.validate(s);
+        s.valid=true;
+      }
+    }catch(e){
+      if(!s.batch)s.delta=[0,0,0];
+      const obstacle=s.model.parts.find(b=>s.bad.has(b.id));
+      s.error=obstacle?obstacle.name+'と重なっています。通り抜けて配置できます。':e.message;
+    }
+    s.aligned=s.valid?aligned:'';
+    $('copyApply').disabled=!s.valid;
+    $('copyNote').classList.toggle('error',!!s.error);
+    $('copyNote').textContent=s.error||(s.valid?(typing?'「ここに複製」で配置します。':'配置できます。')+s.note:'部材または矢印をドラッグして、複製先を決めます。');
+    $('copyReset').disabled=!s.error&&!s.valid;
+    paint();
+  }
+  function guide(){
+    return ($('copyAuto').checked?'離して複製':'「ここに複製」で確定')+'　矢印で1軸、部材で'+(s.plane||'2軸')+'移動　背景で視点回転';
+  }
+  function configure(opts){
+    opts.dimensions=false;opts.resize=null;opts.issue=null;
+    const active=s.batch?.copy??s.part;
+    opts.selected=active.id;
+    opts.selection={ids:s.batch?s.ids:new Set(s.members.map(b=>b.id)),anchor:active.id};
+    opts.fitFrame=s.next?.parts;
+    opts.moveAxes=Display.panning?null:{active:s.axis,dragging:s.axis!=null};
+    const label=$('nowLabel');
+    label.classList.toggle('invalid',!!s.error);
+    label.classList.toggle('snapped',!!s.aligned);
+    label.textContent=s.error?(s.bad.size?'重なりあり　そのまま通過できます':'移動量を確認してください'):
+      s.valid?(s.aligned?'吸着　'+s.aligned:'複製先')+'　'+s.delta.map((v,k)=>'XYZ'[k]+' '+format(v)).join('　')+' mm':'複製元　'+s.part.name;
+    opts.guides=(ctx,point,hits,normal)=>{
+      const depth=normal.map(Math.abs);
+      const plane=[0,1,2].filter(k=>k!==depth.indexOf(Math.max(...depth)));
+      s.plane=plane.map(k=>'XYZ'[k]).join('');
+      s.frame=opts.moveAxes;s.axes=plane;
+      if(s.batch){
+        // Show the outline even inside (or behind) another part.
+        for(const part of s.batch.created)PointUI.outline(ctx,part,point,normal,s.valid?'#1464b3':'#bd361c');
+      }
+    };
+    return s.next??s.model;
+  }
+  function down(x,y,axis,touch){
+    if(!s?.frame?.axes)return null;
+    if(axis==null){
+      const targets=hits.filter(h=>s.batch?h.part>=s.model.parts.length:s.members.includes(s.model.parts[h.part]));
+      if(!View.hit(targets,x,y))return null;
+    }
+    const axes=axis==null?s.axes:[axis];
+    return {state:s,origin:s.delta.slice(),axis,axes,vectors:s.frame.axes,touch};
+  }
+  // Match only nearby ends at the requested destination. Unlike moving a
+  // real board, crossing a face along the way must never clamp the drag.
+  function align(delta,grip){
+    const labels=[];
+    if(!$('copySnap').checked)return '';
+    for(const k of grip.axes){
+      const limit=Math.min(8,(grip.touch?12:8)/Math.hypot(...grip.vectors[k]));
+      let best=null;
+      for(const a of s.members)for(const b of s.model.parts){
+        if(!Display.visible(b))continue;
+        const from=Solid.shape(a),to=Solid.shape(b);
+        if(delta.some((d,j)=>j!==k&&(from.lo[j]+d>to.hi[j]+limit||from.hi[j]+d<to.lo[j]-limit)))continue;
+        for(const x of [from.lo[k],from.hi[k]])for(const y of [to.lo[k],to.hi[k]]){
+          const offset=y-x,gap=Math.abs(offset-delta[k]);
+          if(gap<=limit&&(!best||gap<best.gap))best={offset,gap,name:b.name};
+        }
+      }
+      if(best){delta[k]=best.offset;labels.push('XYZ'[k]+'・'+best.name);}
+    }
+    return labels.join('　');
+  }
+  function move(grip,dx,dy){
+    if(!s||s!==grip.state)return;
+    const {axes,vectors,origin}=grip,[i,j]=axes,[x,y]=vectors[i];
+    const delta=origin.slice();
+    const step=(k,d)=>{delta[k]=origin[k]+Math.round(d*2)/2;};
+    if(j==null){
+      const len=x*x+y*y;
+      if(len<.0009)return;
+      step(i,(dx*x+dy*y)/len);
+    }else{
+      const [u,v]=vectors[j],det=x*v-y*u;
+      if(Math.abs(det)<1e-10)return;
+      step(i,(dx*v-dy*u)/det);step(j,(dy*x-dx*y)/det);
+    }
+    s.axis=grip.axis;
+    const aligned=align(delta,grip);
+    preview(delta,false,aligned);
+  }
+  function release(grip,moved,cancel){
+    if(!s||s!==grip.state)return;
+    s.axis=null;
+    if(cancel){preview(grip.origin);return;}
+    if(!moved){if(grip.axis!=null)focus(grip.axis);return;}
+    if(s.valid&&$('copyAuto').checked&&s.delta.some((x,k)=>x!==grip.origin[k]))apply();
+    else if(s.error)status('複製先を調整してください。',true);
+    else if(s.valid)status('さらにドラッグするか、「ここに複製」で確定してください。');
+    paint();
+  }
+  function focus(k){
+    const field=fields()[k];field.focus();field.select();
+  }
+  function bind(){
+    fields().forEach(field=>field.oninput=()=>preview(fields().map(c=>c.validity.badInput?NaN:c.value===''?0:c.valueAsNumber),true));
+    $('copyAuto').onchange=()=>Workspace.guide();
+    $('copySnap').onchange=()=>{s.aligned='';paint();};
+    $('copyCancel').onclick=cancel;$('copyApply').onclick=apply;
+    $('copyReset').onclick=()=>preview([0,0,0]);
+    $('copyFree').onclick=()=>{close();Interaction.duplicate();};
+    $('copyPoint').onclick=()=>{close();PointUI.start(true);};
+    $('copyRepeat').onclick=()=>{close();$('arrangeOpen').click();$('repeatTab').click();};
+  }
+  return {open,bind,cancel,configure,guide,down,move,release,focus,get active(){return !!s;},get part(){return s?.batch?.copy;}};
 })();
 
 "use strict";
@@ -18024,6 +18289,7 @@ const Workspace=(()=>{
     if(TravelUI.editing)message='「'+$('travelApply').textContent+'」で反映　背景で視点回転';
     if(DirectCut.active)message=DirectCut.matching?'相手をタップして選択　背景をドラッグして視点回転':'加工位置をタップ　背景をドラッグして視点回転';
     if(TurnUI.active)message=TurnUI.guide();
+    if(CopyUI.active)message=CopyUI.guide();
     if(Display.panning)message=Arrangement.open&&!$('alignForm').hidden
       ?'平行移動中　'+message
       :'1本指か左ドラッグで表示全体を移動　もう一度「平行移動」で終了';
@@ -18082,7 +18348,7 @@ const Workspace=(()=>{
   function show(next){
     if(next!==mode && !commitDrafts())return;
     if(DirectCut.active){if(next===mode)return;DirectCut.cancel();}
-    TravelUI.reset();if(TurnUI.active)TurnUI.cancel();
+    TravelUI.reset();if(TurnUI.active)TurnUI.cancel();if(CopyUI.active)CopyUI.cancel();
     Display.close();Display.pan(false);QuickTools.reset();if(next==='design')QuickTools.selectPart();
     if(next!=='design'){MeasureUI.close();PointUI.close();Arrangement.close();DesignReview.close();}
     mode=next;document.body.dataset.mode=next;
@@ -18114,13 +18380,14 @@ const Workspace=(()=>{
     journal:['journalSave','journalCancel']
   };
   const tools={
-    cut:['cutApply','cutCancel'],turn:['spinApply','spinCancel'],
+    cut:['cutApply','cutCancel'],turn:['spinApply','spinCancel'],copy:['copyApply','copyCancel'],
     travel:['travelApply','travelCancel'],point:['pointApply','pointExit'],
     move:['applyMove','moveCancel'],repeat:['repeatApply','arrangeClose']
   };
   function currentTool(){
     if(DirectCut.active)return tools.cut;
     if(TurnUI.active)return tools.turn;
+    if(CopyUI.active)return tools.copy;
     if(TravelUI.editing)return tools.travel;
     if(PointUI.active)return tools.point;
     if(Arrangement.open){
@@ -18203,7 +18470,7 @@ const Workspace=(()=>{
         }
         return;
       }
-      if(DirectCut.active||TurnUI.active||TravelUI.editing)return;
+      if(DirectCut.active||TurnUI.active||CopyUI.active||TravelUI.editing)return;
       if(!(event.ctrlKey||event.metaKey)||target.closest('input,textarea,select'))return;
       const key=event.key.toLowerCase();
       if(key!=='z'&&key!=='y')return;
@@ -18211,7 +18478,7 @@ const Workspace=(()=>{
     });
   }
   function bind(){
-    Workbench.bind();QuickTools.bind();Studio.bind();TurnUI.bind();TravelUI.bind();
+    Workbench.bind();QuickTools.bind();Studio.bind();TurnUI.bind();CopyUI.bind();TravelUI.bind();
     for(const button of document.querySelectorAll('.modes button,[data-go]'))
       button.onclick=()=>show(button.dataset.go||button.dataset.mode);
     $('undo').onclick=()=>restore(back,forward,'一つ前に戻しました。');
@@ -18347,7 +18614,7 @@ const Display=(()=>{
     $('panTool').onclick=()=>pan(!panning);
     $('centerPart').onclick=()=>{
       if(!current())return;
-      pan(false);ResizeUI.clear();View.center(current(),design.parts);paint();
+      pan(false);ResizeUI.clear();View.center(CopyUI.part??current(),design.parts);paint();
       status(current().name+'を表示の中央に移しました。');
     };
   }
@@ -18370,7 +18637,7 @@ const PartMenu=(()=>{
   let origin=null,member=null,face=null,under=null;
   function available(){
     return Workspace.mode==='design' && !MeasureUI.active && !PointUI.active && !Arrangement.open && !DesignReview.active &&
-      !DirectCut.active && !TurnUI.active && !TravelUI.editing && !Display.panning && !ResizeUI.dragging && !document.querySelector('dialog[open]');
+      !DirectCut.active && !TurnUI.active && !CopyUI.active && !TravelUI.editing && !Display.panning && !ResizeUI.dragging && !document.querySelector('dialog[open]');
   }
   function position(){
     const dialog=$('partMenu');
@@ -18517,7 +18784,7 @@ const PartMenu=(()=>{
     if(name==='depth')Studio.open('depth',under);
     else if(name==='lock')toggleLock(member);
     else if(name==='delete')remove();
-    else if(name==='duplicate')Interaction.duplicate();
+    else if(name==='duplicate')CopyUI.open();
     else if(name==='group')$('arrangeOpen').click();
     else if(name==='work')under?DirectCut.open(face,-1,under):current().miter||current().operations?.some(o=>o.axis!=null)?DirectCut.open(Stock.axes(current())[2]*2+1):Workshop.open();
     else if(name==='miter')Machining.open();
@@ -18539,7 +18806,7 @@ const PartMenu=(()=>{
     if(!step&&e.repeat)return;
     if(menu||e.key==='F2'){open(null,null,null,menu?'':'rename');return;}
     if(!commitDrafts()||!current())return;
-    if(duplicate){Interaction.duplicate();return;}
+    if(duplicate){CopyUI.open();return;}
     if(current().locked){status('編集を固定中です。部材メニューで解除できます。',true);return;}
     if(e.key==='Delete'){remove();return;}
     const [axis,sign]=step,delta=[0,0,0];
@@ -18633,7 +18900,7 @@ const MoveAxes=(()=>{
     }
     if(resize?.knob)taken.push([resize.knob.x,resize.knob.y,45,45]);
     if(cube)taken.push([w-cube[0]/2,cube[1]/2,cube[0]/2+23,cube[1]/2+23]);
-    const centers=hits.filter(p=>!Model.round(design.parts[p.part])).map(p=>
+    const centers=hits.filter(p=>!Model.round((frame.parts??design.parts)[p.part])).map(p=>
       [0,1].map(k=>p.pp.reduce((sum,pt)=>sum+pt[k],0)/p.pp.length));
     // Leave space for the arrowhead between the origin and the label.
     const lengths=[74,93,60,113,138,162];
@@ -18705,7 +18972,7 @@ const MoveAxes=(()=>{
     else delete root.dataset.align;
     // Reference arrows never take a tap away from the model.
     root.inert=!!frame.reference;
-    if(!edit?.arrow||!layout){
+    if((!edit?.arrow&&!frame.dragging)||!layout){
       const cube=$('viewCube');
       const corner=cube.classList.contains('minimized')?null:[cube.offsetWidth+10,cube.offsetHeight+7];
       layout=locate(frame,resize,hits,corner);
@@ -18749,13 +19016,13 @@ const MoveAxes=(()=>{
       const covers=box&&cx+p.dx>box.left-21&&cx+p.dx<box.left+box.width+21&&
         cy+p.dy>box.top-21&&cy+p.dy<box.top+box.height+21;
       button.style.opacity=covers||target&&Math.hypot(cx+p.dx-target[0],cy+p.dy-target[1])<32?'0.12':'';
-      button.classList.toggle('moving',edit?.axis===k);
+      button.classList.toggle('moving',edit?.axis===k||frame.dragging&&frame.active===k);
     });
   }
   function bind(){
     $('moveAxes').querySelectorAll('button').forEach((button,k)=>{
       button.title='矢印は＋'+'XYZ'[k]+'。反対にドラッグするとマイナス方向に移動します。丸いラベルをタップして移動量を入力。';
-      button.onclick=e=>{if(e.detail===0)TravelUI.open(k);};
+      button.onclick=e=>{if(e.detail===0)(CopyUI.active?CopyUI.focus(k):TravelUI.open(k));};
     });
   }
   return {sync,bind,locate};
@@ -20213,15 +20480,16 @@ const Interaction=(()=>{
     }
     return {lower,upper,alignments};
   }
-  function snap(part,k,position,scale,touch){
+  // Cut faces also carry a marker. Only a point/edge plan has a translation.
+  function isFeature(stop){return stop?.edge||!!stop?.match?.delta;}
+  function snap(part,k,position,scale,touch,edgeRange){
     const faces=$('snap').checked,edges=$('snapEdges').checked;
     const points=$('snapPoints').checked;
     if(!faces&&!edges&&!points)return null;
     const faceRange=Math.min(30,(touch?24:18)/scale);
-    const edgeRange=Math.min(12,(touch?12:9)/scale);
     const tolerance=$('snapAdjust').checked?Math.min(2,(touch?15:10)/scale):0;
     const {lower,upper,alignments}=stops(part,k,faces,edges);
-    const pointRange=points?Math.min(12,(touch?15:10)/scale):-1;
+    const pointRange=points?edgeRange:-1;
     // Offsetting an oblique end also shifts its stop along the drag axis.
     // Allow a different distance only if the same surface is still first.
     function shiftedStop(from,to,at){
@@ -20266,13 +20534,14 @@ const Interaction=(()=>{
   }
   // All members share one translation. The first physical stop wins
   // across the group, otherwise use the closest eligible alignment.
-  function slide(model,part,k,distance,scale,touch){
+  function slide(model,part,k,distance,scale,touch,held){
+    const featureRange=Math.min(12,(touch?12:9)/scale);
     const parts=Model.members(model,part);
     const low=Math.max(...parts.map(p=>-600-p.p[k])),high=Math.min(...parts.map(p=>600-p.p[k]));
     let best=null;
     for(const b of parts){
       if(!Display.visible(b))continue;
-      const s=snap(b,k,b.p[k]+distance,scale,touch);
+      const s=snap(b,k,b.p[k]+distance,scale,touch,featureRange);
       if(!s)continue;
       const delta=s.at-b.p[k];
       if(delta<low||delta>high)continue;
@@ -20281,6 +20550,17 @@ const Interaction=(()=>{
       if(!s.stop&&!s.match&&parts.length>1&&Model.translated(design,b,[0,1,2].map(j=>j===k?delta:0)).conflict)continue;
       const candidate={...s,delta,score:s.stop?Math.abs(delta):s.score,member:b};
       if(prefer(candidate,best))best=candidate;
+    }
+    // Keep a captured edge or point through small pointer reversals. A solid
+    // stop or a closer feature still wins, even with closely spaced cuts.
+    if(held&&!best?.stop){
+      const gap=Math.abs(distance-held.delta);
+      const closer=isFeature(best)&&Math.abs(distance-best.delta)<=gap;
+      const member=parts.find(b=>b.id===held.member.id);
+      if(!closer&&gap<=1.5*featureRange&&member&&Display.visible(member)&&Display.visible(held.other)
+          &&$(held.edge?'snapEdges':'snapPoints').checked){
+        best={...held,member};
+      }
     }
     const delta=best?.delta??Math.max(low,Math.min(high,Math.round(distance*2)/2));
     const shift=[0,1,2].map(j=>j===k?delta:best?.match?.delta?.[j]??0);
@@ -20323,6 +20603,7 @@ const Interaction=(()=>{
       cancelHold();if(live)ConditionPicker.clear();
       if(drag?.cutGrip)DirectCut.abort(drag.cutGrip);
       if(drag?.turnGrip)TurnUI.abort(drag.turnGrip);
+      if(drag?.copyGrip)CopyUI.release(drag.copyGrip,drag.moved,true);
       if(drag?.axis!=null && preview)status('移動を取り消しました。');
       PointUI.cancel();
       drag=pinch=null;preview=null;pane.classList.remove('panning');paint();
@@ -20371,7 +20652,9 @@ const Interaction=(()=>{
       const cutGrip=cutting&&!pan?DirectCut.down(e.clientX-r.left,e.clientY-r.top,e.pointerType==='touch'):null;
       const turning=live&&TurnUI.active;
       const turnGrip=turning&&!pan?TurnUI.down(e.clientX-r.left,e.clientY-r.top,e.pointerType==='touch'):null;
-      if(!pan && live && !cutting && !turning && !TravelUI.editing){
+      const copying=live&&CopyUI.active;
+      const copyGrip=copying&&!pan?CopyUI.down(e.clientX-r.left,e.clientY-r.top,arrow?+arrow.dataset.moveAxis:null,e.pointerType==='touch'):null;
+      if(!pan && live && !cutting && !turning && !copying && !TravelUI.editing){
         MateUI.clear();
         hit=arrow?hits.find(h=>design.parts[h.part]?.id===selected):View.hit(hits,e.clientX-r.left,e.clientY-r.top);
       }
@@ -20383,7 +20666,7 @@ const Interaction=(()=>{
       const grip=picking?PointUI.down(e.clientX-r.left,e.clientY-r.top,e.pointerType==='touch'):null;
       const axis=hit && !measuring && Workspace.mode==='design'?(arrow?+arrow.dataset.moveAxis:Workspace.axis):null;
       if(pan)pane.classList.add('panning');
-      drag={x:e.clientX,y:e.clientY,yaw:camera.yaw,pitch:camera.pitch,hit,moved:false,picking,grip,measuring,cutting,cutGrip,turning,turnGrip,
+      drag={x:e.clientX,y:e.clientY,yaw:camera.yaw,pitch:camera.pitch,hit,moved:false,picking,grip,measuring,cutting,cutGrip,turning,turnGrip,copying,copyGrip,
         target,pan:pan?camera.pan:null,arrow:!!arrow,mode:Workspace.mode,
         axis,model:design,part:hit?design.parts[hit.part]:null};
       if(live && hit && !pan && e.pointerType!=='mouse' && PartMenu.available()){
@@ -20428,6 +20711,7 @@ const Interaction=(()=>{
         const r=canvas.getBoundingClientRect();
         DirectCut.move(drag.cutGrip,e.clientX-r.left,e.clientY-r.top);return;
       }
+      if(drag.copyGrip){CopyUI.move(drag.copyGrip,dx,dy);return;}
       if(drag.turnGrip){
         const r=canvas.getBoundingClientRect();
         TurnUI.move(drag.turnGrip,e.clientX-r.left,e.clientY-r.top);return;
@@ -20451,7 +20735,9 @@ const Interaction=(()=>{
         status('編集中の寸法を反映してから移動してください。',true);return;
       }
       const model=Model.clone(design),part=model.parts[drag.hit.part];
-      const {stop,conflict,adjustments}=slide(model,part,k,(dx*vx+dy*vy)/(scale*scale),scale,e.pointerType==='touch');
+      const {stop,conflict,adjustments}=slide(model,part,k,(dx*vx+dy*vy)/(scale*scale),scale,e.pointerType==='touch',drag.held);
+      // Never latch onto the initial alignment while pulling a part away.
+      drag.held=!conflict&&isFeature(stop)&&stop.delta!==0?stop:null;
       const surface=stop&&!conflict?stop.other.name+'の'+(stop.match?.to.label??(stop.edge?edgeNames:Model.labels)[stop.side]):'';
       const source=surface && Model.round(stop.member)?stop.match?.from.label:'';
       const only=!!surface && !!stop.only;
@@ -20464,7 +20750,7 @@ const Interaction=(()=>{
     function finish(e,cancel){
       const last=pointers.get(e.pointerId);
       if(!last)return;
-      if(!cancel && (drag?.axis!=null||drag?.pan||drag?.grip||drag?.cutGrip||drag?.turnGrip) && (last.x!==e.clientX||last.y!==e.clientY))move(e);
+      if(!cancel && (drag?.axis!=null||drag?.pan||drag?.grip||drag?.cutGrip||drag?.turnGrip||drag?.copyGrip) && (last.x!==e.clientX||last.y!==e.clientY))move(e);
       cancelHold();pointers.delete(e.pointerId);
       if(pinch && pointers.size===2)pinch={...fingers(),zoom:camera.zoom,pan:camera.pan};
       if(pointers.size<2)pinch=null;
@@ -20478,8 +20764,13 @@ const Interaction=(()=>{
         }
         return;
       }
+      if(action?.copying){
+        if(action.copyGrip)CopyUI.release(action.copyGrip,action.moved,cancel);
+        return;
+      }
       if(action?.turning){
         if(cancel&&action.turnGrip)TurnUI.abort(action.turnGrip);
+        else if(action.moved&&action.turnGrip)TurnUI.release(action.turnGrip);
         return;
       }
       if(live&&cancel)ConditionPicker.clear();
@@ -20773,7 +21064,7 @@ const ResizeUI=(()=>{
     design=model;
     clear();
     const joints=(added?' 接合を'+added+'か所追加しました。':'')+(lost?' 接合が'+lost+'か所外れました。':'');
-    const info=both?' 反対側も0.5 mm伸ばして両端を合わせました。':match?' '+edgeLabel(match)+'にそろえました。':'';
+    const info=both?' 反対側も0.5 mm伸ばして両端を合わせました。':match?' '+edgeLabel(match,spec)+'にそろえました。':'';
     touch(part.name+'の'+name+'を '+part.size[k]+' → '+value+' mm に変更しました。'+info+joints);
   }
   function frame(){
@@ -20785,10 +21076,18 @@ const ResizeUI=(()=>{
   // Position a touch-sized handle along the projected face normal.
   // Looking straight at the face, there is no projected direction:
   // use an explicit upward pull instead of dividing by a tiny number.
-  function edgeLabel(match){
-    if(match.to)return match.other.name+'の'+match.to.label;
-    const name=Model.round(match.other)?'端':['左辺','右辺','下辺','上辺','奥の辺','手前の辺'][match.face];
-    return match.other.name+'の'+name;
+  function edgeLabel(match,{part,k}){
+    const {other,to}=match;
+    const names=['左辺','右辺','下辺','上辺','奥の辺','手前の辺'];
+    // Point guides provide the line itself. Preserve the directional
+    // edge name for the ends of a plain board with both switches on.
+    if(to?.line&&!Model.special(part)&&!Model.special(other)&&!Model.round(other)&&!other.operations){
+      for(const side of [0,1]){
+        const end=side?Model.end(other,k):other.p[k];
+        if(to.line.every(p=>Math.abs(p[k]-end)<1e-7))return other.name+'の'+names[2*k+side];
+      }
+    }
+    return other.name+'の'+(to?.label??(Model.round(other)?'端':names[match.face]));
   }
   function showAlignment(ctx,b,point,match){
     const k=target.k;
@@ -20961,7 +21260,7 @@ const ResizeUI=(()=>{
     else if(drag.match)value=drag.match.value;
     drag.limited=!snap && !drag.both && !drag.match && requested!==value;
     drag.notice=drag.both?'両端を合わせる（反対側も0.5 mm）':snap?'面に吸着':
-      drag.match?edgeLabel(drag.match)+'に吸着':drag.limited?(requested>max&&max<600?'これ以上伸ばせません':'寸法の限界'):'';
+      drag.match?edgeLabel(drag.match,target)+'に吸着':drag.limited?(requested>max&&max<600?'これ以上伸ばせません':'寸法の限界'):'';
     const b=drag.both?drag.limits.both:Sizing.resized(target,value);
     const model={...design,parts:design.parts.map(p=>p===part?b:p)};
     drag.preview={model,part:b};
@@ -23082,7 +23381,8 @@ function render(){
   Display.configure(opts);Arrangement.decorate(opts,edit);
   PointUI.configure(opts,edit);
   MeasureUI.configure(opts);ViewCube.sync();
-  let shown=TurnUI.active?TurnUI.configure(opts):TravelUI.configure(opts,edit)??edit?.model??design;
+  let shown=TurnUI.active?TurnUI.configure(opts):
+    CopyUI.active?CopyUI.configure(opts):TravelUI.configure(opts,edit)??edit?.model??design;
   QuickTools.configure(opts);
   if(DirectCut.active)shown=DirectCut.configure(opts);
   ResizeUI.dock(opts,edit?.part??design.parts.find(b=>b.id===opts.selected));
@@ -23102,7 +23402,7 @@ function renderLearning(){
   const host=$('learning');host.replaceChildren();
   $('advanced').hidden=$('pin').hidden=!result&&!refResult;
   if(!result){
-    host.append(el('p',refResult?'設計を変更しました。もう一度解析すると比較できます。':'「解析する」で、力が集中する場所を確認できます。'));
+    if(refResult)host.append(el('p','設計を変更しました。もう一度解析すると比較できます。'));
     return;
   }
   const value=n=>Number(n.toPrecision(3));
@@ -23144,7 +23444,6 @@ function displayResults(){
     if(!strength)$('jointResults').hidden=true;
   }
   $('meshBox').hidden=!(result||refResult);
-  $('shapeInfo').hidden=!customGeometry()&&!design.parts.some(Model.round);
   $('oldPanel').hidden=!reference||!strength;$('scenes').classList.toggle('compare',!!reference&&strength);$('clearPin').hidden=!reference;
   $('legend').hidden=!(result||refResult);$('deformBox').hidden=!(result||refResult);
   ResultUI.sync();Workspace.guide();
