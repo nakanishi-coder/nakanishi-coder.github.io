@@ -2582,6 +2582,7 @@ body main #pointBar #pointNote:not(.error){color:var(--ink)}
     <button data-action="size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16 16 3l5 5-13 13zM7 12l2 2m1-5 3 3m0-6 2 2"/></svg><span>寸法を変更</span></button>
     <button data-action="move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M9 5l3-3 3 3m-6 14 3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3"/></svg><span>移動</span></button>
     <button data-action="turn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6M10 10h6v6h-6z"/></svg><span>回転</span></button>
+    <button data-action="outline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10l6 6v8H4Z"/><path d="M4 5h16v14" stroke-dasharray="2 3"/></svg><span>輪郭をスケッチ</span></button>
     <button data-action="work" id="workOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3z"/><circle cx="12" cy="12" r="4"/></svg><span>穴・溝・切り欠き</span></button>
     <button id="miterOpen" data-action="miter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H10Z"/><path d="M3 8v10h5" stroke-dasharray="2 3"/></svg><span>斜め切り</span></button>
     <h3>複製と整理</h3>
@@ -14177,13 +14178,39 @@ const DirectCut=(()=>{
     document.querySelector('.files').inert=false;document.querySelector('.tools').scrollTop=old.scroll;
     QuickTools.selectPart();Workspace.guide();status('加工の編集を閉じました。');
   }
+  function save(next,message){
+    syncJoints(next);Model.inspect(next);Stock.inspectDesign(next);DesignReview.checkOverlap(next);
+    const lost=design.joints.length-next.joints.length;
+    cancel();design=next;touch(message+(lost?' 接触しなくなった接合を '+lost+' 件外しました。':''));
+    $c('Tree').open=true;
+  }
   function commit(next,message){
-    try{
-      syncJoints(next);Model.inspect(next);Stock.inspectDesign(next);Model.checkLocks(design,next);DesignReview.checkOverlap(next);
-      const lost=design.joints.length-next.joints.length;
-      cancel();design=next;touch(message+(lost?' 接触しなくなった接合を '+lost+' 件外しました。':''));
-      $c('Tree').open=true;
-    }catch(e){if(s){$c('Note').textContent=e.message;$c('Note').className='invalid';}status(e.message,true);}
+    try{save(next,message);}
+    catch(e){if(s){$c('Note').textContent=e.message;$c('Note').className='invalid';}status(e.message,true);}
+  }
+  // Opposite faces use the same blank coordinates. Reopen the original
+  // sketch on its own plane instead of intersecting it with a second copy.
+  function outlineIndex(part,face){
+    return part.operations?.findIndex(op=>op.keep&&!op.disabled&&!op.depth&&
+      (face==null||(Fabrication.faceOf(part,op)>>1)===(face>>1)))??-1;
+  }
+  function outline(face){
+    if(s||Interaction.busy||!commitDrafts())return;
+    const part=current();
+    if(!part||part.locked||Model.round(part)||!Display.visible(part))return;
+    const index=outlineIndex(part,face),edit=part.operations?.[index];
+    const plane=edit?Fabrication.faceOf(part,edit):face??(Stock.axes(part)[2]*2+1);
+    const model=design;
+    Workbench.close();Display.pan(false);
+    Sketch.open(part,plane,true,ops=>{
+      if(model!==design||part!==current())throw Error('部品を選び直してください。');
+      const next=Model.clone(model),target=next.parts.find(p=>p.id===part.id);
+      const list=target.operations??=[];
+      list.splice(edit?index:list.length,edit?1:0,...ops);
+      if(JSON.stringify(list)===JSON.stringify(part.operations))return;
+      save(next,part.name+'の'+(ops[0].keep?'輪郭を変更しました。':'内側を切り抜きました。'));
+      QuickTools.selectPart();
+    },edit,index,{existing:true});
   }
   function apply(){
     if(!s||s.model!==design||Interaction.busy)return;
@@ -14267,7 +14294,7 @@ const DirectCut=(()=>{
     };
     $c('Apply').onclick=apply;$c('Cancel').onclick=cancel;
   }
-  return {bind,open,cancel,apply,history,configure,down:(x,y,t)=>s.match?null:CutGuide.down(s,x,y,t),abort,move,tap,get active(){return !!s;},get matching(){return !!s?.match;}};
+  return {bind,open,outline,outlineIndex,cancel,apply,history,configure,down:(x,y,t)=>s.match?null:CutGuide.down(s,x,y,t),abort,move,tap,get active(){return !!s;},get matching(){return !!s?.match;}};
 })();
 
 "use strict";
@@ -14494,7 +14521,7 @@ const Sketch=(()=>{
       st.mid?'円弧の終点をタップします。':pen==='arc'?'円弧が通る点をタップします。':'続けてタップして辺を描きます。';
     get('MirrorHint').hidden=!mode().startsWith('join');
     get('MirrorHint').textContent=(mode()==='joinX'?'縦':'横')+'の中央線から片側を描いて中央線に戻り、輪郭を閉じます。';
-    get('Guide').textContent=s.adding&&(!n||circle||st.circle)?
+    get('Guide').textContent=s.region&&(!n||circle||st.circle)?
       '円を描いて「外側を残す」を選ぶと、板に穴があきます。描いた後も切り替えられます。':
       '点は置いた後もドラッグできます。辺や円弧をタップすると寸法が表示されます。';
     get('Apply').disabled=true;
@@ -14502,9 +14529,13 @@ const Sketch=(()=>{
       if(!end)note(!n?'面をタップするか、数値で座標を入力します。':st.mid?'円弧の終点を置きます。':editing?'「続けて描く」で作図に戻ります。':(n>=3?'始点をタップして閉じることもできます。':'点や寸法をタップして修正できます。'));
       else{
         const ops=operations();
-        if(s.adding)Fabrication.inspect({...s.part,operations:ops});
+        if(s.region){
+          const list=[...s.part.operations??[]];
+          list.splice(s.index<0?list.length:s.index,Number(s.index>=0),...ops);
+          Fabrication.inspect({...s.part,operations:list});
+        }
         get('Apply').disabled=false;
-        const message=s.keep?'緑の内側を残します。':!s.adding?'橙の内側を切り抜きます。':
+        const message=s.keep?'緑の内側を残します。':!s.region?'橙の内側を切り抜きます。':
           st.circle?'緑の板を残し、直径 '+fmt(2*st.circle)+' mm の貫通穴をあけます。':'緑の外側を残し、斜線の部分を切り抜きます。';
         note(message+(ops.length>1?'　対称な2か所':''));
       }
@@ -14589,7 +14620,7 @@ const Sketch=(()=>{
     }
     const top=y-W*k,right=x+L*k;
     ctx.lineJoin='round';ctx.lineCap='round';
-    const outside=s.adding&&!s.keep&&(s.field?.preview||s.state).closed;
+    const outside=s.region&&!s.keep&&(s.field?.preview||s.state).closed;
     ctx.fillStyle=outside?'#b8d7c6':'#f7e9d2';ctx.fillRect(x,top,L*k,W*k);
     ctx.strokeStyle='#b89d78';ctx.lineWidth=1.2;ctx.strokeRect(x,top,L*k,W*k);
     function dimension(x1,x2,y,t){
@@ -14858,7 +14889,7 @@ const Sketch=(()=>{
       s.pen=b.dataset.pen;choose(null);
     };
     for(const keep of [true,false])get(keep?'Inside':'Outside').onclick=()=>{
-      if(!s.adding||keep===s.keep)return;
+      if(!s.region||keep===s.keep)return;
       if(s.field){setField();if(s.field)return;}
       const old=snapshot();s.keep=keep;
       // Two cutouts can share one board. Two separate blanks cannot.
@@ -14885,15 +14916,15 @@ const Sketch=(()=>{
     };
     new ResizeObserver(paint).observe(c);
   }
-  function open(part,face,keep,accept,edit=null,index=-1,addition=null){
+  function open(part,face,keep,accept,edit=null,index=-1,region=null){
     const size=Fabrication.plane(part,face).size;
-    s={part,face,size,keep,accept,adding:!!addition,undo:[],redo:[],pen:'line',mirror:'',pick:null,zoom:1,pan:[0,0],
+    s={part,face,size,keep,accept,region,index,undo:[],redo:[],pen:'line',mirror:'',pick:null,zoom:1,pan:[0,0],
       state:G.restore(edit),other:Fabrication.cuts(part).filter(c=>c.op!==part.operations?.[index]&&c.frame.face===face)};
-    get('Title').textContent=keep?'部品の輪郭を描く':'切り抜く形を描く';
+    get('Title').textContent=region?.existing&&edit?'部品の輪郭を編集':keep?'部品の輪郭を描く':'切り抜く形を描く';
     get('Blank').textContent=part.name+'　'+Fabrication.faceName(part,face)+'　'+size.slice(0,2).map(fmt).join(' × ')+' mm';
     get('Mirror').value='';get('Cursor').textContent='';
-    get('Region').hidden=!addition;
-    get('Apply').textContent=addition?.place?'置き場所を決める':keep?'部品に反映':'加工面に戻る';
+    get('Region').hidden=!region;
+    get('Apply').textContent=region?.place?'置き場所を決める':keep?'部品に反映':'加工面に戻る';
     get('Dialog').showModal();update();
   }
   return {open,bind,arc:(...pts)=>G.curve(...pts).points};
@@ -17134,7 +17165,7 @@ const FaceStack=(()=>{
 const QuickTools=(()=>{
   let context='',face=null,project=null;
   const labels={
-    work:'面を加工',part:'部品へ',move:'移動',spin:'回転',copy:'複製',miter:'斜め切り',more:'その他',
+    outline:'輪郭を描く',work:'面を加工',part:'部品へ',move:'移動',spin:'回転',copy:'複製',miter:'斜め切り',more:'その他',
     size:'伸縮',mate:'面を合わせる',depth:'奥の面',look:'正面視',measure:'測定',
     translate:'移動',align:'整列',group:'グループ化',ungroup:'解除',repeat:'連続複製',exit:'完了',
     unlock:'固定解除',create:'部品を追加'
@@ -17180,8 +17211,8 @@ const QuickTools=(()=>{
     $('directionOpen').disabled=!b||!!locked||!!(b&&Model.members(design,b).some(p=>p.locked));
     $('sectionOpen').disabled=!design.parts.length;
     $('explodeOpen').disabled=design.parts.length<2;
-    const tools=view==='part'?[...(locked?['unlock']:['move','spin']),'copy',...(!locked?['miter']:[]),'more']:
-      view==='face'?['part',...(locked?['unlock']:['size',...(!face.surface.wall&&design.parts.some(p=>p!==b&&Display.visible(p))?['mate']:[]),...(!Model.round(b)?['work']:[])]),'depth',...(!face.surface.wall?['look']:[]),'measure']:
+    const tools=view==='part'?[...(locked?['unlock']:['move','spin']),'copy',...(!locked&&!Model.round(b)?['outline']:[]),...(!locked?['miter']:[]),'more']:
+      view==='face'?['part',...(locked?['unlock']:['size',...(!face.surface.wall&&design.parts.some(p=>p!==b&&Display.visible(p))?['mate']:[]),...(!Model.round(b)?['outline','work']:[])]),'depth',...(!face.surface.wall?['look']:[]),'measure']:
       view==='many'?['translate','align',$('makeGroup').disabled?'ungroup':'group','repeat','exit']:view==='empty'?['create']:[];
     row.classList.toggle('multiple',view==='many');
     row.classList.toggle('contextual',!!view);
@@ -17194,6 +17225,12 @@ const QuickTools=(()=>{
         if(StudentUI&&$('faceTools'))$('faceTools').hidden=true;
         bar.replaceChildren(...tools.map(k=>buttons.get(k)));
       }
+    }
+    if(tools.includes('outline')){
+      const edit=DirectCut.outlineIndex(b,face?.surface.id)>=0;
+      const button=buttons.get('outline');
+      button.lastChild.textContent=edit?'輪郭を編集':'輪郭を描く';
+      button.title=edit?'描いた輪郭を再編集します':'輪郭をスケッチして、この部品の形を変えます';
     }
     if(view==='many'){
       for(const [k,id] of [['translate','move'],['align','align'],['repeat','repeat']])
@@ -17215,6 +17252,7 @@ const QuickTools=(()=>{
     }
   }
   function run(k){
+    if(k==='outline')return DirectCut.outline(face?.surface.id);
     if(k==='work')return DirectCut.open(face.surface.id,-1,face);
     if(k==='part')return selectPart();
     if(k==='spin')return TurnUI.open();
@@ -19596,7 +19634,7 @@ const Workspace=(()=>{
   }
   function guide(){
     let message='タップで部材を選択　ドラッグで視点を回転';
-    if(mode==='design' && axis===null)message=ResizeUI.guide();
+    if(mode==='design' && axis===null)message=design.parts.length?ResizeUI.guide():'「部品を追加」で板材・角材・丸棒を選べます。';
     if(mode==='design' && axis!==null){
       const vector=hits[0]?.axes[axis];
       message=vector && Math.hypot(...vector)<.03
@@ -20002,6 +20040,8 @@ const PartMenu=(()=>{
     for(const name of ['size','move','turn','miter','delete'])action(name).disabled=locked;
     action('work').disabled=locked||Model.round(member);
     action('work').title=locked?'固定中です':Model.round(member)?'板材・角材で使えます':'角の加工やほぞも指定できます';
+    action('outline').disabled=locked||Model.round(member);
+    action('outline').title=locked?'固定中です':Model.round(member)?'板材・角材で使えます':'残す形を描き、今の位置で部品に反映します';
     action('lock').querySelector('span').textContent=locked?'固定を解除':'編集を固定';
     action('lock').setAttribute('aria-pressed',String(locked));
     const set=Model.members(design,member);
@@ -20122,6 +20162,7 @@ const PartMenu=(()=>{
     else if(name==='delete')remove();
     else if(name==='duplicate')CopyUI.open();
     else if(name==='group')$('arrangeOpen').click();
+    else if(name==='outline')DirectCut.outline(under?.surface?.id);
     else if(name==='work')under?DirectCut.open(face,-1,under):current().miter||current().operations?.some(o=>o.axis!=null)?DirectCut.open(Stock.axes(current())[2]*2+1):Workshop.open();
     else if(name==='miter')Machining.open();
     else if(name==='hide')Display.hideSelected();
@@ -24080,7 +24121,7 @@ const DesignSidebar=(()=>{
   function update(row,b,only){
     const active=b.id===selected,visible=Display.visible(b);
     const button=row.querySelector('.pickPart'),eye=row.querySelector('.partEye');
-    const canvas=button.querySelector('canvas'),key=JSON.stringify([b.size,b.basis,b.miter,b.grain,b.profile]);
+    const canvas=button.querySelector('canvas'),key=JSON.stringify([b.size,b.basis,b.miter,b.grain,b.profile,b.operations]);
     if(canvas.dataset.shape!==key){canvas.dataset.shape=key;draw(canvas);}
     const [length,width,thickness]=Stock.finished(b);
     const dims=length+' × '+(Model.round(b)?'φ'+width:width+' × '+thickness)+' mm';
@@ -25095,7 +25136,7 @@ const PanelUI=(()=>{
 
 "use strict";
 const $=id=>document.getElementById(id);
-let design=Model.initial(), selected="right", result=null, reference=null, refResult=null;
+let design=Model.initial(!!StudentUI), selected=design.load.part, result=null, reference=null, refResult=null;
 let worker=null,pendingSolve=null,job=0,needsSave=false,hits=[],pendingDraw=0;
 function el(tag,text){const a=document.createElement(tag);if(text!==undefined)a.textContent=text;return a;}
 function option(value,label){const o=el('option',label);o.value=value;return o;}
