@@ -3589,7 +3589,7 @@ body main #pointBar #pointNote:not(.error){color:var(--ink)}
 <section class="control" id="analysisSettings">
 <label class="line">解析モード<select id="analysisMode" aria-describedby="meshInfo"></select></label>
 <p id="meshInfo" aria-live="polite"></p>
-<label class="line">解析方法<select id="solver" aria-describedby="solverHint"><option value="auto" selected>自動（直接法優先）</option><option value="pcg">反復法（PCG）</option><option value="direct">直接法（LDLᵀ）</option></select></label>
+<label class="line">解析方法<select id="solver" aria-describedby="solverHint"><option value="auto" selected>自動（計算量とメモリで選択）</option><option value="pcg">反復法（PCG）</option><option value="direct">直接法（LDLᵀ）</option></select></label>
 <p id="solverHint" class="muted"></p></section>
 <section class="control extension" id="research">
 <details id="researchDetails"><summary>解析を確かめる</summary>
@@ -6292,8 +6292,9 @@ const Direct = (() => {
     visit(Array.from({length:count},(_,i)=>i));
     return perm;
   }
-  // Return null only when auto selection would exceed its array budget.
-  function factor(matrix, points, indices, mapped=false, budget=Infinity, progress=()=>{}) {
+  // A finite budget can stop the count early. Once the full pattern is
+  // known, auto selection may also decline before allocating rows/values.
+  function factor(matrix, points, indices, mapped=false, budget=Infinity, progress=()=>{}, acceptEstimate=null) {
     const {n, offsets, col, val} = matrix;
     // CSR plus perm, inverse, parent, visited, lengths, start, diagonal,
     // work, path and pattern. Each structural entry adds a row and a value.
@@ -6330,6 +6331,12 @@ const Direct = (() => {
       }
     }
     const estimateBytes = fixed + entries*entryBytes;
+    // LDLᵀ updates grow quadratically with each filled column's length.
+    // Normalize by the number of entries traversed in a sparse PCG sweep.
+    let factorWork = 0;
+    for (let j=0; j<n; j++) factorWork += lengths[j]*lengths[j];
+    const workScore = factorWork / Math.max(1, col.length);
+    if (acceptEstimate && !acceptEstimate({estimateBytes, factorWork, workScore})) return null;
     // Automatic selection already checked the device budget while counting.
     // Also bound forced direct solves on meshes with nonmatching interfaces.
     if (mapped && !Number.isFinite(budget) && estimateBytes>384*1048576)
@@ -6413,7 +6420,7 @@ const Direct = (() => {
       diagonal[k] = pivot;
     }
     const bytes = start.byteLength + rows.byteLength + values.byteLength + diagonal.byteLength + perm.byteLength;
-    return {perm, start, rows, values, diagonal, bytes, estimateBytes};
+    return {perm, start, rows, values, diagonal, bytes, estimateBytes, factorWork, workScore};
   }
 
   function solve(factor, rhs) {
@@ -7727,15 +7734,31 @@ const Elastic = (() => {
     progress("compress");
     return {...body,pinned,indices,matrix:assemble(cells,indices,nd,joints)};
   }
-  // Keep the sparse matrix for either path. Do not hide modelling, pivot or
-  // equilibrium errors by retrying with another numerical method.
-  function choose(system,mapped,requested,budget,progress){
-    const auto=requested==="auto";
+  // Empirical crossover for these JS kernels, not a FLOP count or a time.
+  // In the uncertain range, a changed load may justify factoring once for
+  // future substitutions. Keep the decision local to this exact stiffness.
+  function preferDirect(score, iterations=0){
+    if(score<=2000)return true;
+    if(score>=8000)return false;
+    return 0.17*score<=Math.max(500,iterations);
+  }
+  function choose(system,mapped,requested,budget,progress,retry=null){
     if(requested==="pcg")return null;
+    const auto=requested==="auto";
+    let skip=false;
+    function accept(estimate){
+      system.estimate=estimate;
+      skip=auto && !retry && !preferDirect(estimate.workScore);
+      return !skip;
+    }
+    // On re-entry the progress meter has already reached the solve stage.
+    const report=retry?(stage,...args)=>progress(stage==="estimate"?"reestimate":stage,...args):progress;
     try{
       system.factor=Direct.factor(system.matrix,system.pt,system.indices,mapped,
-        auto?budget:Infinity,progress);
-      return system.factor?null:"memory";
+        auto?budget:Infinity,report,accept);
+      if(!system.factor)return skip?"work":"memory";
+      system.selection=retry;
+      return null;
     }catch(error){
       if(auto && error instanceof Direct.AllocationError)return "allocation";
       throw error;
@@ -7798,13 +7821,29 @@ const Elastic = (() => {
       if(indices[i]>=0)rhs[indices[i]]+=t*force[d];
     if(!(dot(rhs,rhs)>1e-26*scale*scale)) throw Error(mapped?'支えが止める方向だけに力がかかっているか、荷重が相殺されています。位置と向きを確認してください。':'力が固定面に直接かかっています。荷重位置を変えてください。');
     let x,residual,iterations=0;
+    const factorReused=reused && !!system.factor;
+    const score=system.estimate?.workScore;
+    const loadKey=system.fallback==="work" && score<8000?
+      JSON.stringify([Model.loads(model),model.density]):null;
+    const changed=loadKey!==null && loadKey!==system.lastLoad;
+    if(changed && system.lastLoad!==undefined && preferDirect(score,system.pcgWork)){
+      system.fallback=choose(system,mapped,requestedMethod,budget,progress,"repeated");
+    }
+    if(!system.factor){
+      const solution=pcg(matrix,rhs,progress);
+      if(solution){
+        ({x,residual,iterations}=solution);
+      }else{
+        // Only exhaustion of PCG's iteration limit is recoverable. Never
+        // override a manual choice, memory refusal, or a numerical error.
+        if(system.fallback==="work" && system.estimate.estimateBytes<=budget)
+          system.fallback=choose(system,mapped,requestedMethod,budget,progress,"iteration-limit");
+        if(!system.factor)throw Error("反復計算が収束しませんでした。支持条件と接合を確認してください。");
+      }
+    }
     const {factor,fallback}=system;
     const method=factor?"direct":"pcg";
-    if(!factor){
-      const solution=pcg(matrix,rhs,progress);
-      if(!solution)throw Error("反復計算が収束しませんでした。支持条件と接合を確認してください。");
-      ({x,residual,iterations}=solution);
-    }else{
+    if(factor){
       progress("substitute");
       x=Direct.solve(factor,rhs);
       residual=relativeResidual(matrix,x,rhs,new Float64Array(matrix.n));
@@ -7915,7 +7954,14 @@ const Elastic = (() => {
     const jointLoads=bonded??JointForces.recover(jointMap,pt,jointResidual,force,model.parts.indexOf(loaded));
     const grids=cache.system.grids?.map(g=>g.cut?{cut:true}:({knots:g.knots,base:g.node([0,0,0])}));
     const recovery=options.recover?.(model,cells,out,trimmed,g=>elasticity(g,model.wood),faces,pt.length,options.patch,progress);
-    return {focus,recovery,requestedMethod,fallback,budgetBytes:budget,analysisMode:Model.analysisMode,directBytes:factor?.estimateBytes,
+    // Count only successful solves of changed loads, not repeated taps.
+    if(changed && fallback==="work"){
+      system.lastLoad=loadKey;
+      system.pcgWork=(system.pcgWork??0)+iterations;
+    }
+    return {focus,recovery,requestedMethod,fallback,budgetBytes:budget,analysisMode:Model.analysisMode,
+      directBytes:system.estimate?.estimateBytes,workScore:score,factorWork:system.estimate?.factorWork,
+      factorReused,selection:system.selection??fallback,
       volume,totalVolume,quality:system.quality,transverseMax,transverseMin,transverseMaxPart,transverseMinPart,shearPeak,shearPart,shearAt,shearDisplacement,mapped,grids,method,step,reused,reactions,gravity:loads?.gravity??[],moment,jointLoads,csrBytes:matrix.bytes,factorBytes:factor?.bytes||0,dof:matrix.n,pt:out.pt,disp:out.disp,trimmed,surface,peak,peakPart,peakAt,peakDisplacement,compression,compressionPart,compressionAt,compressionDisplacement,probe,maxDisplacement,reaction,applied,residual,iterations,elements:cells.length};
   }
   return {solve};
@@ -25239,6 +25285,9 @@ const SolverUI=(()=>{
   function reason(r){
     if(r.fallback==='memory')return '直接法の推定容量が '+r.budgetBytes/1048576+' MiB を超過';
     if(r.fallback==='allocation')return 'メモリ確保が困難';
+    if(r.fallback==='work')return '直接法の分解量が大きいため';
+    if(r.selection==='iteration-limit')return '反復法が上限に達したため';
+    if(r.selection==='repeated')return '荷重変更が続き、分解結果を再利用できるため';
     return '';
   }
   function summary(r){
@@ -25246,9 +25295,12 @@ const SolverUI=(()=>{
     const hint=$('solverHint');
     hint.hidden=!auto;
     if(!auto)return;
-    if(!r)hint.textContent='行列と計算用の配列が '+budget()/1048576+' MiB に収まるときは直接法を使います。';
-    else if(r.fallback)hint.textContent='反復法を使用（'+reason(r)+'）';
-    else hint.textContent='直接法を使用（推定 '+(r.directBytes/1048576).toFixed(1)+' MiB ／ 上限 '+r.budgetBytes/1048576+' MiB）';
+    if(!r)hint.textContent='分解の計算量とメモリ上限（'+budget()/1048576+' MiB）から解き方を選びます。';
+    else{
+      const details=[reason(r)];
+      if(r.directBytes!=null)details.push('直接法の推定 '+(r.directBytes/1048576).toFixed(1)+' MiB ／ 上限 '+r.budgetBytes/1048576+' MiB');
+      hint.textContent=name(r.method)+'を使用（'+details.filter(Boolean).join('・')+'）';
+    }
   }
 
   // Segments represent milestones, not equal durations. Only an operation
@@ -25256,7 +25308,7 @@ const SolverUI=(()=>{
   const stages={
     prepare:[0,'解析を準備中'],mesh:[0,'部材を分割中'],
     assemble:[1,'剛性行列を組み立て中'],compress:[1,'接合と支持を反映中'],
-    estimate:[1,'必要なメモリを確認中'],factor:[2,'直接法で行列を分解中'],
+    estimate:[1,'分解量とメモリを確認中'],reestimate:[2,'直接法への切り替えを準備中'],factor:[2,'直接法で行列を分解中'],
     load:[2,'荷重を設定中'],reuse:[2,'前の計算を再利用中'],
     substitute:[2,'直接法で変位を計算中'],iterate:[2,'反復法で変位を計算中'],
     stress:[3,'部材の応力を計算中'],balance:[3,'力のつり合いを確認中'],
@@ -26120,7 +26172,8 @@ function displayResults(){
     ['せん断が最大の部品',r=>r.shearPart||'せん断なし'],
     ['最大変位（mm）',r=>r.maxDisplacement.toPrecision(4)],
     ['解析方法',r=>SolverUI.name(r.method)],
-    ...(result?.fallback||refResult?.fallback?[['切替理由',r=>SolverUI.reason(r)||'—']]:[]),
+    ...(result?.workScore!=null||refResult?.workScore!=null?[['分解量の指標 Q',r=>r.workScore==null?'—':Math.round(r.workScore).toLocaleString('ja-JP')]]:[]),
+    ...(result?.selection||refResult?.selection?[['切替理由',r=>SolverUI.reason(r)||'—']]:[]),
     ['保持行列（MiB）',r=>((r.csrBytes+r.factorBytes)/1048576).toFixed(1)],
     ['結果表示まで（秒）',r=>r.seconds==null?'—':r.seconds.toFixed(2)]
   ]){
@@ -26275,7 +26328,7 @@ $('run').onclick=async()=>{
     r.seconds=(performance.now()-start)/1000;displayResults();
     if(Workspace.mode==='strength')window.scrollTo(0,0);
     if(StudentUI)StudentUI.finish();
-    else status('解析完了　'+r.seconds.toFixed(2)+' 秒 ・ '+SolverUI.name(r.method)+' ・ '+r.elements.toLocaleString()+' 要素 ・ '+(r.reused?(r.method==='direct'?'分解済み因子を再利用':'剛性行列を再利用'):'初回計算'));
+    else status('解析完了　'+r.seconds.toFixed(2)+' 秒 ・ '+SolverUI.name(r.method)+' ・ '+r.elements.toLocaleString()+' 要素 ・ '+(r.reused?(r.factorReused?'分解済み因子を再利用':'剛性行列を再利用'):'初回計算'));
   }catch(e){if(myJob===job)status(e.message,true);}
   finally{if(myJob===job)SolverUI.end();}
 };
