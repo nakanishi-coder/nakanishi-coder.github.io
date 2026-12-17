@@ -4845,8 +4845,14 @@ const Solid=(()=>{
         const picked=resize?.target?.part.id===b.id && (resize.target.diameter?f.wall:resize.target.face===f.id);
         const stroke=picked?(selectionColors?.edge??'#005d59'):issue?(marked?'#a34b13':'#788b90'):active?(selectionColors?.edge??'#00736d'):plain?'#294552':'#936e49';
         const color=f.section?'#eeac58':picked?(selectionColors?.face??'#7ad3c3'):fill;
-        ctx.beginPath();path(pp);ctx.fillStyle=color;ctx.fill();
-        ctx.strokeStyle=f.wall?color:stroke;ctx.lineWidth=f.wall?.8:picked?2.5:active?1.9:1;ctx.stroke();
+        ctx.beginPath();path(pp);
+        let wallColor=color;
+        if(!plain&&!issue&&!chosen&&!picked&&!f.section){
+          wallColor=WoodFinish.paint(ctx,WoodFinish.surface(b,point,f.o,f.n));
+        }else{
+          ctx.fillStyle=color;ctx.fill();
+        }
+        ctx.strokeStyle=f.wall?wallColor:stroke;ctx.lineWidth=f.wall?.8:picked?2.5:active?1.9:1;ctx.stroke();
         if(f.section){
           ctx.clip();ctx.beginPath();ctx.strokeStyle='#ae5e19';ctx.lineWidth=1;
           const xs=pp.map(p=>p[0]),ys=pp.map(p=>p[1]);
@@ -4871,14 +4877,6 @@ const Solid=(()=>{
             const radial=unit(sub(r,mul(axis,dot(r,axis))));
             if(2*dot(radial,normal)*dot(radial,f.n)>dot(f.n,normal)+eps)continue;
             ctx.beginPath();ctx.moveTo(...pp[i].slice(0,2));ctx.lineTo(...pp[j].slice(0,2));ctx.strokeStyle=stroke;ctx.lineWidth=active?1.8:1;ctx.stroke();
-          }
-        }else if(!plain&&!Model.round(b)&&b.grain!==(f.id>>1)){
-          ctx.clip();ctx.strokeStyle='rgba(108,67,37,.13)';ctx.lineWidth=.7;
-          const g=b.grain,d=3-g-(f.id>>1);
-          for(let i=1;i<11;i++){
-            const a=[0,0,0];a[f.id>>1]=f.id%2;a[d]=(i+.22*Math.sin(3*i))/11;
-            const p=point(at(b,a));a[g]=1;const q=point(at(b,a));
-            ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();
           }
         }
         ctx.restore();
@@ -10255,8 +10253,14 @@ const Solid=(()=>{
         const picked=resize?.target?.part.id===b.id && (resize.target.diameter?f.wall:resize.target.face===f.id);
         const stroke=picked?(selectionColors?.edge??'#005d59'):issue?(marked?'#a34b13':'#788b90'):active?(selectionColors?.edge??'#00736d'):plain?'#294552':'#936e49';
         const color=f.section?'#eeac58':picked?(selectionColors?.face??'#7ad3c3'):fill;
-        ctx.beginPath();path(pp);ctx.fillStyle=color;ctx.fill();
-        ctx.strokeStyle=f.wall?color:stroke;ctx.lineWidth=f.wall?.8:picked?2.5:active?1.9:1;ctx.stroke();
+        ctx.beginPath();path(pp);
+        let wallColor=color;
+        if(!plain&&!issue&&!chosen&&!picked&&!f.section){
+          wallColor=WoodFinish.paint(ctx,WoodFinish.surface(b,point,f.o,f.n));
+        }else{
+          ctx.fillStyle=color;ctx.fill();
+        }
+        ctx.strokeStyle=f.wall?wallColor:stroke;ctx.lineWidth=f.wall?.8:picked?2.5:active?1.9:1;ctx.stroke();
         if(f.section){
           ctx.clip();ctx.beginPath();ctx.strokeStyle='#ae5e19';ctx.lineWidth=1;
           const xs=pp.map(p=>p[0]),ys=pp.map(p=>p[1]);
@@ -10281,14 +10285,6 @@ const Solid=(()=>{
             const radial=unit(sub(r,mul(axis,dot(r,axis))));
             if(2*dot(radial,normal)*dot(radial,f.n)>dot(f.n,normal)+eps)continue;
             ctx.beginPath();ctx.moveTo(...pp[i].slice(0,2));ctx.lineTo(...pp[j].slice(0,2));ctx.strokeStyle=stroke;ctx.lineWidth=active?1.8:1;ctx.stroke();
-          }
-        }else if(!plain&&!Model.round(b)&&b.grain!==(f.id>>1)){
-          ctx.clip();ctx.strokeStyle='rgba(108,67,37,.13)';ctx.lineWidth=.7;
-          const g=b.grain,d=3-g-(f.id>>1);
-          for(let i=1;i<11;i++){
-            const a=[0,0,0];a[f.id>>1]=f.id%2;a[d]=(i+.22*Math.sin(3*i))/11;
-            const p=point(at(b,a));a[g]=1;const q=point(at(b,a));
-            ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();
           }
         }
         ctx.restore();
@@ -13481,6 +13477,135 @@ const ConditionView=(()=>{
 })();
 
 "use strict";
+// Workbench material. The two seamless masks are built once, locally, and
+// shared by Canvas paths and the depth-tested pixels of machined parts.
+const WoodFinish=(()=>{
+  const N=512,wrap=N-1,ink=[66,28,10],tiles=[];
+  function tile(end){
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=N;
+    const ctx=canvas.getContext('2d'),img=ctx.createImageData(N,N);
+    const alpha=new Uint8ClampedArray(N*N);
+    let seed=7201;
+    const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+    // Periodic value noise with independently scaled along/across dimensions.
+    function field(w,h){
+      const a=Float32Array.from({length:w*h},()=>rand()*2-1);
+      return (x,y)=>{
+        x*=w;y*=h;
+        const i=Math.floor(x),j=Math.floor(y),u=i&(w-1),v=(i+1)&(w-1);
+        const p=(j&(h-1))*w,q=((j+1)&(h-1))*w;
+        x-=i;y-=j;x*=x*(3-2*x);y*=y*(3-2*y);
+        return (a[p+u]*(1-x)+a[p+v]*x)*(1-y)+(a[q+u]*(1-x)+a[q+v]*x)*y;
+      };
+    }
+    const flow=field(4,8),sweep=field(2,4),ripple=field(16,32);
+    const bands=field(4,32),fiber=field(16,256),pores=field(128,512);
+    const tau=2*Math.PI;
+    for(let y=0,j=0;y<N;y++)for(let x=0;x<N;x++,j++){
+      const u=x/N,v=y/N;
+      // Broad arches on the plank, tighter curved growth lines on a cut end.
+      const bend=end ? .18*Math.cos(u*tau) : .036*Math.sin(u*tau+1.6*Math.sin(v*tau));
+      const t=v+bend+.033*sweep(u,v)+.013*flow(u,v)+.0017*ripple(u,v);
+      const phase=(end?22:26)*t+.16*bands(u,t);
+      const ring=phase-Math.floor(phase);
+      const fine=fiber(u,t),pore=pores(u,t);
+      const late=Math.max(0,1-5*Math.abs(ring-.72));
+      alpha[j]=40+15*bands(u,t)+13*sweep(u,v)+9*fine+6*pore+
+        late*(23+10*fine)+Math.max(0,pore-.42)*35+(rand()-.5)*8;
+      const i=j*4;
+      img.data[i]=ink[0];img.data[i+1]=ink[1];img.data[i+2]=ink[2];img.data[i+3]=alpha[j];
+    }
+    ctx.putImageData(img,0,0);
+    return {canvas,alpha,patterns:new WeakMap()};
+  }
+  // Foreshortening mostly compresses the rings across the grain. Prefilter
+  // that dimension to prevent dotted streaks while orbiting a board.
+  function filtered(mask,step){
+    if(step<=1)return mask;
+    if(!mask.half){
+      const canvas=document.createElement('canvas');
+      canvas.width=N;canvas.height=mask.canvas.height/2;
+      const ctx=canvas.getContext('2d');
+      ctx.drawImage(mask.canvas,0,0,N,canvas.height);
+      const alpha=new Uint8ClampedArray(N*canvas.height);
+      for(let i=0;i<alpha.length;i++){
+        const p=i+(i&~wrap);
+        alpha[i]=(mask.alpha[p]+mask.alpha[p+N])*.5;
+      }
+      mask.half={canvas,alpha,patterns:new WeakMap()};
+    }
+    return filtered(mask.half,step/2);
+  }
+  function surface(b,point,o,n,recessed=false){
+    const {basis,world,add,sub,mul,dot}=Solid;
+    const axes=basis(b),local=axes.map(a=>dot(a,n)),abs=local.map(Math.abs);
+    // Keep the same grain on a 45° cut in spite of rotation roundoff.
+    const dominant=Math.max(...abs);
+    const end=abs[b.grain]>=dominant-1e-8;
+    const k=end?b.grain:abs.indexOf(dominant);
+    const u=end?Stock.axes(b).find(i=>i!==k):b.grain,v=3-u-k;
+    // Intersect the material axes with this plane in the uncut blank.
+    // Coplanar triangles, pockets and rotated parts keep the same origin.
+    const zero=world(b,[0,0,0]);
+    const start=add(zero,mul(axes[k],dot(n,sub(o,zero))/local[k]));
+    const origin=point(start);
+    const tangent=i=>sub(point(add(start,sub(axes[i],mul(axes[k],local[i]/local[k])))),origin);
+    const sign=i=>b.turnAxes?.[i]<0?-1:1;
+    let seed=17;
+    for(const ch of String(b.id))seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0;
+    const w=end?104:386,h=end?104:156;
+    const [a,bx]=mul(tangent(u),sign(u)*w/N),[c,d]=mul(tangent(v),sign(v)*h/N);
+    const x=(seed&wrap)+(sign(u)<0?b.size[u]*N/w:0);
+    const y=((seed>>>10)&wrap)+(sign(v)<0?b.size[v]*N/h:0);
+    const e=origin[0]-x*a-y*c,f=origin[1]-x*bx-y*d;
+    const light=.48+.51*dot(n,[.35,.88,.31])-(end ? .10 : 0)-(recessed ? .16 : 0)+((seed>>>24)/255-.5)*.06;
+    const rgb=[153+110*light,91+130*light,51+118*light].map(Math.round);
+    const footprint=Math.abs(a*d-bx*c)/Math.hypot(a,bx)*Math.min(devicePixelRatio||1,2);
+    const step=footprint<.1?8:footprint<.22?4:footprint<.47?2:1;
+    const mask=filtered(tiles[+end]??=tile(end),step);
+    return {rgb,mask,matrix:[a,bx,c*step,d*step,e,f]};
+  }
+  function paint(ctx,m,base){
+    const {mask,matrix,rgb}=m;
+    ctx.fillStyle=base??'rgb('+rgb+')';ctx.fill();
+    let pattern=mask.patterns.get(ctx);
+    if(!pattern){
+      pattern=ctx.createPattern(mask.canvas,'repeat');
+      mask.patterns.set(ctx,pattern);
+    }
+    pattern.setTransform(new DOMMatrix(matrix));
+    ctx.fillStyle=pattern;ctx.fill();
+    return 'rgb('+rgb.map((x,k)=>Math.round(.83*x+.17*ink[k]))+')';
+  }
+  // Invert the canvas pattern once per plane, sampling device pixel centres.
+  function raster(m,ratio){
+    const [a,b,c,d,e,f]=m.matrix,det=a*d-b*c;
+    if(Math.abs(det)<1e-12)return null;
+    const x=.5/ratio-e,y=.5/ratio-f;
+    return {alpha:m.mask.alpha,rows:m.mask.canvas.height-1,rgb:m.rgb,
+      a:d/det/ratio,b:-b/det/ratio,c:-c/det/ratio,d:a/det/ratio,
+      e:(d*x-c*y)/det-.5,f:(a*y-b*x)/det-.5};
+  }
+  function pixel(m,x,y,data,j){
+    const u=m.a*x+m.c*y+m.e,v=m.b*x+m.d*y+m.f;
+    const i=Math.floor(u),k=Math.floor(v),s=u-i,t=v-k;
+    const p=(k&m.rows)*N,q=((k+1)&m.rows)*N,l=i&wrap,r=(i+1)&wrap;
+    const a=m.alpha,rgb=m.rgb;
+    const mix=((a[p+l]*(1-s)+a[p+r]*s)*(1-t)+(a[q+l]*(1-s)+a[q+r]*s)*t)/255;
+    data[j]=rgb[0]+(ink[0]-rgb[0])*mix;
+    data[j+1]=rgb[1]+(ink[1]-rgb[1])*mix;
+    data[j+2]=rgb[2]+(ink[2]-rgb[2])*mix;
+  }
+  function flat(b,point,face){
+    const k=face>>1,n=[0,0,0],o=b.p.slice();
+    n[k]=face%2?1:-1;o[k]+=face%2*b.size[k];
+    return surface(b,point,o,n);
+  }
+  return {surface,flat,paint,raster,pixel};
+})();
+
+"use strict";
 // Project one solid cylinder for the workbench, the creation preview and paper.
 // Each end is sampled in 3D. The same samples define the silhouette and picks.
 const Rod=(()=>{
@@ -13571,7 +13696,7 @@ const Carving=(()=>{
   }
   // A pixel depth test preserves the view through a hole, including
   // surfaces of a different board behind it. Projection is orthographic.
-  function draw(ctx,parts,normal,point,{hidden,selection,issue,selected,axes,hits,resize,plain,colors,colorsOnly=false,trace=false,section=null,faceColor}={}){
+  function draw(ctx,parts,normal,point,{hidden,selection,issue,selected,axes,hits,resize,plain,colors,colorsOnly=false,trace=false,section=null,faceColor,wood=false}={}){
     const W=ctx.canvas.width,H=ctx.canvas.height,ratio=ctx.getTransform().a;
     let buf=buffers.get(ctx);
     if(!buf||buf.W!==W||buf.H!==H){
@@ -13630,13 +13755,15 @@ const Carving=(()=>{
           const recessed=b.operations&&blank.points.some(p=>Solid.dot(face.n,Solid.sub(p,face.o))>1e-6);
           const shade=(.77+.19*Solid.dot(face.n,[-.35,.85,.52]))*(recessed ? .9 : 1);
           const focus=resize?.target?.part.id===b.id&&resize.target.face===face.id;
-          const fill=faceColor?.(b,face)??(issue?.ids.includes(b.id)?[255,154,66]:focus?[96,218,200]:selection?.ids.has(b.id)?[87,195,179]:plain?[242,246,248]:[255,225,184]);
+          const fill=faceColor?.(b,face)??(issue?.ids.includes(b.id)?[255,154,66]:focus?[96,218,200]:selection?.ids.has(b.id)?[87,195,179]:plain?[242,246,248]:null);
+          const grain=wood&&!fill&&!trace&&!colorsOnly
+            ?WoodFinish.raster(WoodFinish.surface(b,point,face.o,face.n,recessed),ratio):null;
           tag=palette.length;planes.set(key,tag);
           // Depth change over one device pixel on this plane, for curved joins.
           const a=Solid.sub(screen[1],screen[0]),c=Solid.sub(screen.at(-1),screen[0]);
           const [nx,ny,nz]=Solid.cross(a,c);
           const mask=colors&&!recessed?colors[1+7*part+side]:0;
-          palette.push({part,n:face.n,wall:face.wall,mask,fill:fill.map(v=>v*shade),edge,dx:-nx/nz,dy:-ny/nz});
+          palette.push({part,n:face.n,wall:face.wall,mask,grain,fill:(fill??[255,225,184]).map(v=>v*shade),edge,dx:-nx/nz,dy:-ny/nz});
         }
         for(let j=1;j+1<pp.length;j++){
           triangle(screen[0],screen[j],screen[j+1],tag);
@@ -13683,8 +13810,14 @@ const Carving=(()=>{
         const t=tags[i];if(!t)continue;
         const edge=i===end-W||i+1===end||boundary(i-1,i,'dx')||boundary(i-W,i,'dy')||
           !tags[i+1]||!tags[i+W]||thick&&(boundary(i,i+1,'dx')||boundary(i,i+W,'dy'));
-        const rgb=edge?palette[t].edge:palette[t].fill;
-        const j=i*4;pixels[j]=rgb[0];pixels[j+1]=rgb[1];pixels[j+2]=rgb[2];pixels[j+3]=255;
+        const material=palette[t],j=i*4;
+        if(!edge&&material.grain){
+          WoodFinish.pixel(material.grain,i-y*W,y,pixels,j);
+        }else{
+          const rgb=edge?material.edge:material.fill;
+          pixels[j]=rgb[0];pixels[j+1]=rgb[1];pixels[j+2]=rgb[2];
+        }
+        pixels[j+3]=255;
       }
     }
   }
@@ -16209,7 +16342,6 @@ const Research=(()=>{
 const View = (() => {
   const cube=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
   const faces=[[0,4,7,3],[1,2,6,5],[0,1,5,4],[3,7,6,2],[0,3,2,1],[4,5,6,7]];
-  const woods=["#c49760","#d9b887","#ad8152","#f1d6ad","#c29a6a","#e4c295"];
   // Cache a physical scale per workspace, shared by both comparison panels.
   // A rotation changes only the projection, never the zoom or the pivot.
   const views=new Map();
@@ -16520,7 +16652,7 @@ const View = (() => {
     if(result){
       drawStress(ctx,m,result,opts,point,ratio,colors);
     }else if(machined){
-      Carving.draw(ctx,m.parts,normal,point,{...opts,axes,hits,colors});
+      Carving.draw(ctx,m.parts,normal,point,{...opts,axes,hits,colors,wood:true});
     }else if(m.parts.some(Model.special)){
       Solid.draw(ctx,m.parts,normal,point,{...opts,axes,hits});
     }else m.parts.forEach((b,part)=>{
@@ -16546,8 +16678,15 @@ const View = (() => {
           colors&&chosen?(base?colors.leadShaft:colors.shaft):base?['#236463','#409893','#72c7bc','#62b6ad']:chosen?['#6caaa9','#9ad7d2','#d1f3ef','#a6e2de']:Rod.wood;
         const picked=focus?.part.id===b.id;
         clip(0);
-        Rod.paint(ctx,path,rod,edge,weight,picked&&focus.diameter
-          ?(colors?.shaft??['#157d78','#54b8aa','#b0ecde',palette[3]]):palette);
+        if(palette===Rod.wood&&!(picked&&focus.diameter)){
+          // Use the same curved wall as a rotated rod, keeping the exact
+          // cylinder silhouette, hit regions and foreground clipping.
+          Solid.draw(ctx,[b],normal,point,{selected:opts.selected,selectionColors:colors});
+          path(rod.outline);ctx.lineWidth=weight;ctx.strokeStyle=edge;ctx.stroke();
+        }else{
+          Rod.paint(ctx,path,rod,edge,weight,picked&&focus.diameter
+            ?(colors?.shaft??['#157d78','#54b8aa','#b0ecde',palette[3]]):palette);
+        }
         if(picked && !focus.diameter && rod.cap){
           path(rod.cap);ctx.fillStyle=colors?.face??'#7ad3c3';ctx.fill();
           ctx.strokeStyle=colors?.edge??'#005d59';ctx.lineWidth=2.5;ctx.stroke();
@@ -16560,25 +16699,18 @@ const View = (() => {
         if(normal[axis]*(face%2?1:-1)<1e-8)return;
         const pp=indices.map(i=>pts[i]);
         hits.push({part,face,pp,axes});clip(face);
-        const fill=colors&&chosen?(base?colors.anchor:colors.group):base?['#237276','#34898a','#28686a','#7bc7be','#438985','#449f9a']:
-          chosen?['#7fbebd','#92ceca','#77b6b3','#cbf0e8','#abded7','#a4e0d9']:woods;
-        path(pp);ctx.fillStyle=!issue?fill[face]:marked
-          ?['#ea9c3c','#f5ae54','#dc8d2c','#ffe0a2','#f6b85e','#ffcb74'][face]
-          :['#c0ced0','#c5d3d5','#b2c4c7','#edf2f2','#cfdbdd','#dce6e7'][face];
-        ctx.fill();
+        path(pp);
         const picked=focus?.part.id===b.id && focus.face===face;
-        if(picked){ctx.fillStyle=colors?.face??'#7ad3c3';ctx.fill();}
-        ctx.strokeStyle=picked?(colors?.edge??'#005d59'):edge;ctx.lineWidth=picked?2.5:weight;ctx.stroke();
-        // Light grain follows each board's chosen material axis.
-        const g=b.grain;
-        if(axis!==g){
-          const across=3-axis-g;
-          ctx.clip();
-          for(let f=1;f<11;f++){
-            const a=b.p.slice();a[axis]+=face%2*b.size[axis];a[across]+=b.size[across]*(f+.22*Math.sin(f*3))/11;
-            const d=a.slice();d[g]+=b.size[g];line(point(a),point(d),'rgba(122,84,45,.12)',.65);
-          }
+        if(!issue&&!chosen&&!picked){
+          WoodFinish.paint(ctx,WoodFinish.flat(b,point,face));
+        }else{
+          const fill=issue?(marked?['#ea9c3c','#f5ae54','#dc8d2c','#ffe0a2','#f6b85e','#ffcb74']
+            :['#c0ced0','#c5d3d5','#b2c4c7','#edf2f2','#cfdbdd','#dce6e7']):
+            colors?(base?colors.anchor:colors.group):base?['#237276','#34898a','#28686a','#7bc7be','#438985','#449f9a']:
+            ['#7fbebd','#92ceca','#77b6b3','#cbf0e8','#abded7','#a4e0d9'];
+          ctx.fillStyle=picked?(colors?.face??'#7ad3c3'):fill[face];ctx.fill();
         }
+        ctx.strokeStyle=picked?(colors?.edge??'#005d59'):edge;ctx.lineWidth=picked?2.5:weight;ctx.stroke();
         ctx.restore();
       });
     });
