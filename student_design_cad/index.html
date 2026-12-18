@@ -2829,11 +2829,13 @@ body>header .files #maximize:is([aria-pressed=true],:hover){background:var(--sel
   #maximize span{display:inline}
 }
 body[data-maximized]{
-  --top-inset:env(safe-area-inset-top,0px);
+  --device-top:env(safe-area-inset-top,0px);--top-inset:var(--device-top);
   --chrome:calc(48px + var(--top-inset));--gutter:4px
 }
-/* iPadOS can intercept taps at the top even when the reported inset is zero. */
-body[data-ipad-fullscreen]{--top-inset:max(48px,env(safe-area-inset-top,0px))}
+/* Leave a clear band for the iPad status bar, including in-tab mode when
+   WebKit reports zero. Native fullscreen may also show system controls. */
+body[data-ipad-maximized]{--top-inset:max(28px,var(--device-top))}
+body[data-ipad-fullscreen]{--top-inset:max(48px,var(--device-top))}
 body[data-maximized] main{max-width:none;padding:var(--gutter);gap:6px}
 body[data-maximized]>header{padding-block:var(--top-inset) 0}
 body[data-maximized]>header .modes{height:48px}
@@ -3513,7 +3515,6 @@ button.taskOff{opacity:.57}
  body[data-mode=design] main #dimensionDock .dimValue:not(:disabled) small{color:#425c76;font-size:12px}
  body[data-mode=design] main #dimensionDock .dimValue:enabled:hover{background:#dcecff;border-color:#196aba}
  body[data-mode=design] main .stage .under{padding:3px 12px;background:#fbfcfe;min-height:30px;font-size:13px;color:#506779}
- body[data-mode=design] main .stage #canvasGuide{color:#4c6478;font-size:13px}
  body[data-mode=design] main .stage .dragBar{padding:6px 9px;gap:8px;background:white}
  body[data-mode=design] .stage .dragBar #quickTools button{color:#23405a;background:white;border-radius:7px;font-weight:600;min-height:44px}
  body[data-mode=design] .stage .dragBar #quickTools button:first-child:not([aria-pressed]):not(:disabled){color:#105a9b;background:#e7f2ff}
@@ -3557,22 +3558,34 @@ button.taskOff{opacity:.57}
  body>header .files #filesToggle svg{display:none}
 }
 
+/* Design instructions share the fixed footer. Keep the row only for
+   controls in use. The simulation legend and target picker stay in place. */
+body[data-mode=design] .stage>.under>#canvasGuide{display:none}
+body[data-mode=design] main .stage>.under{display:var(--bench-row,none)}
+body[data-mode=design] .stage:has(>.under>:is(#sizeStepLabel:not([hidden]),#dimensionChoice:not([hidden]),#viewCube.minimized)){
+  --bench-row:flex;--bench-controls:44px
+}
+
 /* Only the design workspace with its normal tools uses two columns.
    Dedicated tools (rotation, copies, measurement and cuts) take the full width. */
 @media (min-width:701px){
  body[data-mode=design]{
-   --bench-space:calc(100dvh - var(--chrome) - var(--foot) - 24px);
+   --bench-space:calc(100dvh - var(--chrome) - var(--foot) - var(--bench-gap,24px));
    --rail-width:88px;--canvas-min:280px;
  }
  body[data-mode=design][data-first-board] main .stage #scenes:not(.compare) #canvas{height:max(300px,var(--bench-space))}
  body[data-mode=design]:not([data-first-board],[data-turning],[data-guided],[data-copying],[data-point-mode],[data-measuring],[data-arranging]:not(:has(.dragBar.multiple)),[data-cutting]) .stage{
    display:grid;grid-template-columns:var(--rail-width) minmax(0,1fr);
  }
- /* Header, short hint and the optional movement form surround the model. */
+ /* Budget for the toolbar, optional controls and numeric move form. */
+ body[data-mode=design] .stage{--bench-toolbar:55px;--bench-move:0px}
+ body[data-mode=design][data-maximized]{--bench-gap:4px}
+ body[data-mode=design][data-maximized] .stage{--bench-toolbar:47px}
+ body[data-mode=design][data-maximized] main .stage>.bar{min-height:46px;padding-block:0}
  body[data-mode=design]:not([data-first-board],[data-turning],[data-guided],[data-copying],[data-point-mode],[data-measuring],[data-arranging]:not(:has(.dragBar.multiple)),[data-cutting]) main .stage #scenes:not(.compare) #canvas{
-   height:max(var(--canvas-min),calc(var(--bench-space) - var(--reserved,95px)))
+   height:max(var(--canvas-min),calc(var(--bench-space) - var(--bench-toolbar) - var(--bench-controls,0px) - var(--bench-move)))
  }
- body[data-mode=design] .stage:has(#travelBar:not([hidden])){--reserved:152px}
+ body[data-mode=design] .stage:has(#travelBar:not([hidden])){--bench-move:57px}
  body[data-mode=design] .stage>*{grid-column:1/-1}
  body[data-mode=design] .stage>.bar{grid-row:1}
  body[data-mode=design] .stage>#caseCompare{grid-row:2}
@@ -3597,6 +3610,8 @@ button.taskOff{opacity:.57}
  body[data-mode=design] .stage .dragBar #quickTools button>svg{width:22px;height:22px;flex:none}
  body[data-mode=design] main .stage .dragBar #quickTools:has(>:nth-child(7)) button{padding:4px 0;min-height:46px}
  body[data-mode=design] main .stage .dragBar #quickTools:has(>:nth-child(7)) button>svg{height:19px}
+ body[data-mode=design] .dragBar #sizeStepLabel{flex-direction:column;flex:none;gap:3px;width:100%;font-size:13px;font-weight:600;color:var(--muted)}
+ body[data-mode=design] .dragBar #sizeStep{min-height:44px;width:100%;min-width:0;padding:2px;font-size:13px;color:var(--edge)}
  body[data-mode=design] .stage .dragBar #workPrefs{flex:0 0 auto;margin:0;padding-top:6px;border-top:1px solid var(--stroke)}
  body[data-mode=design] .stage .dragBar #prefsOpen{width:100%;flex-direction:column;gap:2px;padding:6px 2px;min-height:50px}
  body[data-mode=design] .stage .dragBar #prefsPanel{
@@ -3611,7 +3626,7 @@ button.taskOff{opacity:.57}
 }
 @media (min-width:701px) and (max-width:900px){
  body[data-mode=design]:not([data-side-fold]){
-   --bench-space:calc(100dvh - var(--chrome) - var(--foot) - 57px - var(--partHeight,32dvh));
+   --bench-space:calc(100dvh - var(--chrome) - var(--foot) - var(--bench-gap,24px) - 33px - var(--partHeight,32dvh));
    --canvas-min:min(448px,42dvh)
  }
  body[data-mode=design] main aside.tools{max-height:var(--partHeight,32dvh)}
@@ -14483,6 +14498,22 @@ const StudentUI=(()=>{
 // remain the source of truth in both offline builds.
 const Classroom=(()=>{
   const q=selector=>document.querySelector(selector);
+  // One live region for design. Keep errors until the next explicit status.
+  // Read the current tool's guide when a notice expires, even after a view change.
+  let noticeTimer=0;
+  function footerGuide(){
+    const out=$('status');
+    if(noticeTimer||out.classList.contains('error')||document.body.dataset.mode!=='design'||
+       document.body.hasAttribute('data-first-board'))return;
+    const hint=$('canvasGuide').textContent;
+    if(out.textContent!==hint)out.textContent=hint;
+  }
+  function footerNotice(text,error){
+    clearTimeout(noticeTimer);noticeTimer=0;
+    if(error||document.body.dataset.mode!=='design')return;
+    if(!text){footerGuide();return;}
+    noticeTimer=setTimeout(()=>{noticeTimer=0;footerGuide();},Math.max(5000,text.length*110));
+  }
   function icon(path){
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('viewBox','0 0 24 24');
@@ -14607,6 +14638,7 @@ const Classroom=(()=>{
     function sync(){
       const fullscreen=native()===root;
       const active=compact||fullscreen;
+      document.body.toggleAttribute('data-ipad-maximized',isIPad&&active);
       document.body.toggleAttribute('data-ipad-fullscreen',isIPad&&fullscreen);
       document.body.toggleAttribute('data-maximized',active);
       button.setAttribute('aria-pressed',String(active));
@@ -14833,6 +14865,13 @@ const Classroom=(()=>{
     };
   }
   function bindFaceTools(){
+    // Keep the canvas stationary when the second tap reveals the resize step.
+    const rail=matchMedia('(min-width:701px)');
+    function placeStep(){
+      if(rail.matches)$('workPrefs').before($('sizeStepLabel'));
+      else $('canvasGuide').parentElement.append($('sizeStepLabel'));
+    }
+    rail.addEventListener('change',placeStep);placeStep();
     const extra=el('div');extra.id='faceTools';extra.hidden=true;
     $('quickTools').parentElement.after(extra);
     function close(){
@@ -14989,7 +15028,7 @@ const Classroom=(()=>{
     bindResults();LastStep.bind();Submission.bind();OperationGuide.bind();School.bind();TabletEdit.bind();Assignment.bind();
     $('redo').replaceChildren(icon('M15 5l6 6-6 6m5-6H10a7 7 0 0 0-7 7'));
   }
-  return {bind,comparison,validation,faceTools,saveIndicator,opened,changed,requested};
+  return {bind,comparison,validation,faceTools,saveIndicator,opened,changed,requested,footerGuide,footerNotice};
 })();
 
 "use strict";
@@ -27790,7 +27829,7 @@ const Workbench=(()=>{
     close();done();
     arrangeHistory();
     // Use the same dimension preference in the material and design views.
-    const parent=Workspace.mode==='design'&&!Arrangement.open?$('displayPrefs'):$('sizeStepLabel').parentElement;
+    const parent=Workspace.mode==='design'&&!Arrangement.open?$('displayPrefs'):$('canvasGuide').parentElement;
     parent.append($('dimensionChoice'));
   }
   function summary(){
@@ -27940,7 +27979,10 @@ const Workspace=(()=>{
     if(Display.panning)message=Arrangement.open&&!$('alignForm').hidden
       ?'平行移動中　'+message
       :'1本指か左ドラッグで表示全体を移動　もう一度「平行移動」で終了';
-    if($('canvasGuide').textContent!==message)$('canvasGuide').textContent=message;
+    if($('canvasGuide').textContent!==message){
+      $('canvasGuide').textContent=message;
+      if(StudentUI)Classroom.footerGuide();
+    }
   }
   const screenNames=['右','右下','下','左下','左','左上','上','右上'];
   const hints=[[],[],[]];
@@ -34255,7 +34297,11 @@ let worker=null,pendingSolve=null,job=0,needsSave=false,hits=[],pendingDraw=0;
 function el(tag,text){const a=document.createElement(tag);if(text!==undefined)a.textContent=text;return a;}
 function option(value,label){const o=el('option',label);o.value=value;return o;}
 function fill(select,items,value){select.replaceChildren(...items.map(([v,t])=>option(v,t)));select.value=value;}
-function status(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error);}
+function status(text,error=false){
+  $('status').textContent=text;
+  $('status').classList.toggle('error',error);
+  if(StudentUI)Classroom.footerNotice(text,error);
+}
 function releaseWorker(){
   if(worker){worker.terminate();worker=null;}
   if(pendingSolve){const {reject}=pendingSolve;pendingSolve=null;reject(Error('解析を中止しました。'));}
