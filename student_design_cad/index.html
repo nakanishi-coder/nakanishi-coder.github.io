@@ -4951,6 +4951,7 @@ body[data-turning] main #turnBar .spinCheck{min-height:44px}
 <section class="control" id="analysisSettings">
 <label class="line">解析モード<select id="analysisMode" aria-describedby="meshInfo"></select></label>
 <p id="meshInfo" aria-live="polite"></p>
+<p id="studentFormInfo" class="muted" aria-live="polite"></p>
 <label class="line">解析方法<select id="solver" aria-describedby="solverHint"><option value="auto" selected>自動（計算量とメモリで選択）</option><option value="pcg">反復法（PCG）</option><option value="direct">直接法（LDLᵀ）</option></select></label>
 <p id="solverHint" class="muted"></p></section>
 <section class="control extension" id="research">
@@ -4973,7 +4974,8 @@ body[data-turning] main #turnBar .spinCheck{min-height:44px}
 <label>目標の相対推定誤差<select id="adaptTarget"><option value="5">5 %</option><option value="10" selected>10 %</option><option value="15">15 %</option></select></label>
 <label>再計算の上限<select id="adaptSteps"><option value="1">1 回</option><option value="2" selected>2 回</option><option value="3">3 回</option></select></label>
 </div>
-<div class="extActions"><button type="button" id="adaptRun" class="primary">自動で細かく計算</button><button type="button" id="adaptRestore" hidden>元の分割に戻す</button></div>
+<div class="extActions"><button type="button" id="adaptRun" class="primary">自動で細かく計算</button><button type="button" id="adaptRim" hidden>加工境界を細かく計算</button><button type="button" id="adaptRestore" hidden>元の分割に戻す</button></div>
+<p id="rimGuide" hidden>加工境界では全体の目標値にかかわらず、応力や要素間の差が大きい場所を優先して指定回数まで再計算します。鋭い角では分割を細かくするほど応力の最大値が大きくなることがあります。</p>
 <div id="adaptReport"></div><output id="adaptNote" aria-live="polite"></output>
 <p>全体の推定値は、変形に伴うエネルギーを基準とした目安です。応力の最大値の誤差や製品の安全性は判断できません。このモードでは<span id="adaptLimit"></span>要素まで細分化できます。</p>
 </details>
@@ -5401,6 +5403,15 @@ const Model = (() => {
   // Fractional snap positions need the same tolerant contact tests as rotations.
   const special=b=>b.basis!==undefined||b.miter!==undefined||b.size.some(v=>!Number.isInteger(v));
   const round=b=>b.profile==='round';
+  // Eligibility shared by the worker and pinned-design comparisons.
+  function q1Reason(m){
+    for(const b of m.parts){
+      if(round(b))return '丸棒';
+      if(b.miter)return '斜め切り';
+      if(b.operations?.some(o=>!o.disabled))return '輪郭・穴・溝などの加工';
+    }
+    return '';
+  }
   const midpoint=(b,k)=>b.p[k]+b.size[k]/2;
   const radius=b=>b.size[b.cutAxes[1]]/2;
   const directions=[[0,2,1],[1,0,2],[2,0,1]];
@@ -5824,7 +5835,7 @@ const Model = (() => {
   }
   return {defaultForce,maxParts,partLimitMessage,remainingCopies,analysisModes,setAnalysisMode,get analysisMode(){return analysisMode;},
     get cellLimit(){return analysisModes[analysisMode].limit;},
-    woodAxes,axesByKind,kind,focused,focus,targets,refineLines,splitNear,teachingWood,checkWood,advanced,loads,splitParts,supports,hinged,clamped,localClamps,supportScope,newSupports,directedLoad,mapped,isFree,nextName,numbered,special,sameUnit,members,translated,profiles,round,radius,directions,blankMember,memberBounds,freePosition,createMember,inFront,capContact,radialGap,grid,meshStep,elementCount,overlaps,checkLocks,checkOverlap,labels,jointTypes:joints,clone,part,initial,end,contact,key,candidates,inspect,ready,checkSupport,range,supportFace,loadAxes,line};
+    q1Reason,woodAxes,axesByKind,kind,focused,focus,targets,refineLines,splitNear,teachingWood,checkWood,advanced,loads,splitParts,supports,hinged,clamped,localClamps,supportScope,newSupports,directedLoad,mapped,isFree,nextName,numbered,special,sameUnit,members,translated,profiles,round,radius,directions,blankMember,memberBounds,freePosition,createMember,inFront,capContact,radialGap,grid,meshStep,elementCount,overlaps,checkLocks,checkOverlap,labels,jointTypes:joints,clone,part,initial,end,contact,key,candidates,inspect,ready,checkSupport,range,supportFace,loadAxes,line};
 })();
 
 "use strict";
@@ -5846,14 +5857,75 @@ const Adaptive=(()=>{
     }
     return {passes:[...(r.focus?.passes??[]),marks],previous:r.elements};
   }
+  // Rank cells touching the actual retained boundary, not virtual nodes
+  // in a clipped-out void. Use the original cell parameters on fitted rims.
+  function boundary(r,model){
+    const d=r.recovery,z=d?.zz;
+    if(!z||!d.rimCount)return null;
+    const clipped=new Map(r.trimmed.map(t=>[t.c,t.polys]));
+    const candidates=[],axes=model.parts.map(b=>{
+      const cuts=Fabrication.active(b);
+      if(!cuts.length)return [];
+      const normal=Fabrication.faceOf(b,cuts[0])>>1;
+      // Blind holes and pockets also need resolution across the floor.
+      const through=cuts.every(o=>(Fabrication.faceOf(b,o)>>1)===normal&&
+        (o.depth==null||o.depth>=b.size[normal]));
+      return through&&!b.miter?[0,1,2].filter(k=>k!==normal):[0,1,2];
+    });
+    for(let cell=0;cell<r.elements;cell++){
+      const part=r.volume.parts[cell];
+      if(!axes[part].length)continue;
+      const polys=clipped.get(cell);
+      const nodes=polys?polys.flat(2):r.volume.nodes.subarray(8*cell,8*cell+8);
+      let peak=-1,jump=0;
+      for(const id of nodes){
+        const i=d.lookup[id<d.base?part*d.base+id:d.offset+id-d.base];
+        if(!d.boundary[i]||d.parts[i]!==part)continue;
+        const value=Math.abs(d.normal[i]);
+        peak=Math.max(peak,value);
+        jump=Math.max(jump,d.hi[i]-d.lo[i]);
+      }
+      if(peak<0)continue;
+      const grid=z.param&&z.param[4*cell]>=0?Array.from(z.param.subarray(4*cell,4*cell+4)):undefined;
+      const point=Array.from(z.centers.subarray(3*cell,3*cell+3));
+      candidates.push({cell,part,point,grid,peak,jump,energy:z.energy[cell]});
+    }
+    if(!candidates.some(c=>c.peak>0||c.energy>0||c.jump>0))return null;
+    // Limit the number of planes: avoid splitting every thickness layer
+    // for a through cut. The same physical extremum may touch several cells.
+    const marks=[],seen=new Set();
+    function add(c){
+      const {cell,part,point,grid}=c;
+      const local=grid??Fabrication.local(model.parts[part],point,[0,1,2]);
+      const key=[part,...axes[part].map(k=>local[k].toFixed(7)),grid?.[3]].join('/');
+      if(seen.has(key)||seen.size>=6)return;
+      seen.add(key);
+      for(const axis of axes[part])marks.push({cell,part,point,grid,axis});
+    }
+    for(const key of ['peak','energy','jump']){
+      const best=candidates.reduce((a,c)=>c[key]>a[key]?c:a);
+      if(best[key]>0)add(best);
+    }
+    candidates.sort((a,b)=>b.peak-a.peak||b.energy-a.energy||a.cell-b.cell);
+    for(const c of candidates){
+      if(seen.size>=6||c.peak<.75*candidates[0].peak)break;
+      add(c);
+    }
+    if(!marks.length)return null;
+    return {kind:'boundary',passes:[...(r.focus?.passes??[]),marks],previous:r.elements};
+  }
   // Do the potentially expensive capacity check in the worker. Thin
   // structures may admit a split along a single axis only.
   function prepare(model,step,mapped,focus){
     const previous=focus.passes.slice(0,-1),marks=focus.passes.at(-1);
     const choices=[];
     for(let n=marks.length;n>0;n=Math.floor(n/2))choices.push(marks.slice(0,n));
-    const b=model.parts[marks[0].part];
-    for(const axis of [0,1,2].sort((a,c)=>b.size[c]-b.size[a]))choices.push([{...marks[0],axis}]);
+    if(focus.kind==='boundary'){
+      for(const m of marks.slice(1,3))choices.push([m]);
+    }else{
+      const b=model.parts[marks[0].part];
+      for(const axis of [0,1,2].sort((a,c)=>b.size[c]-b.size[a]))choices.push([{...marks[0],axis}]);
+    }
     for(const list of choices){
       const next={...focus,passes:[...previous,list]};
       const m=Model.focused(model,next);
@@ -5862,7 +5934,7 @@ const Adaptive=(()=>{
     }
     throw Error(Model.cellLimit.toLocaleString('ja-JP')+'要素の上限内で分割を増やせません。');
   }
-  return {mark,prepare};
+  return {mark,boundary,prepare};
 })();
 
 "use strict";
@@ -7211,9 +7283,9 @@ const CutDomain=(()=>{
 const CutMesh=(()=>{
   const cache=new WeakMap(),near=(a,b)=>Math.abs(a-b)<1e-7;
   const trimmed=b=>Fabrication.complex(b)||Fabrication.active(b).some(o=>['fillet','outline','bevel'].includes(o.kind));
-  function layout(b,step,rests,splitParts=[]){
+  function layout(b,step,rests,splitParts=[],grade=false){
     const splitLine=splitParts.includes(b.id);
-    const cuts=Fabrication.cuts(b),old=cache.get(b),key=JSON.stringify([Model.cellLimit,step,rests,b.miter,splitLine]);
+    const cuts=Fabrication.cuts(b),old=cache.get(b),key=JSON.stringify([Model.cellLimit,step,rests,b.miter,splitLine,grade]);
     if(old?.cuts===cuts&&old.key===key)return old.layout;
     // A fitted bore or end taper can shift the inserted grid row away
     // from the requested point. Use blank-aligned cut cells in that case.
@@ -7308,7 +7380,11 @@ const CutMesh=(()=>{
       let levels=Array.from({length:count+1},(_,j)=>(j/count)**2);
       for(const pass of passes)levels=Model.splitNear(levels,pass.map(q=>q.grid?.[3]).filter(t=>t>=0));
       for(let j=0;j<levels.length-1;j++){
-        const layer=(p,i)=>disk(p).map((t,k)=>t+(p[k]-t)*levels[i]);
+        // Keep both the rim and the outer square fixed. A linear component
+        // limits the aspect ratio at the bore. Adaptive marks use the
+        // original parameter so splitting does not move existing layers.
+        const radius=i=>grade?(levels[i]+Math.sqrt(levels[i]))/2:levels[i];
+        const layer=(p,i)=>disk(p).map((t,k)=>t+(p[k]-t)*radius(i));
         for(const [i,p] of boundary.entries()){
           const q=boundary[(i+1)%boundary.length];
           // Preserve the source edge and ring interval. A Cartesian position
@@ -7324,8 +7400,8 @@ const CutMesh=(()=>{
     const layout={rims,taper,axes,size,Z,quads,count,present};
     cache.set(b,{cuts,key,layout});return layout;
   }
-  function mesh(b,step,rests,pt,corners,splitParts=[]){
-    const {world,taper,axes,size,Z,quads,present}=layout(b,step,rests,splitParts);
+  function mesh(b,step,rests,pt,corners,splitParts=[],grade=false){
+    const {world,taper,axes,size,Z,quads,present}=layout(b,step,rests,splitParts,grade);
     const map=new Map(),cells=[],local=new Map(),shared=new Map();
     const sides=[[0,4,7,3],[1,2,6,5],[0,1,5,4],[3,7,6,2],[0,3,2,1],[4,5,6,7]];
     function node(p,z){
@@ -8306,6 +8382,99 @@ const Interfaces=(()=>{
 // and the orthotropic law are evaluated in the axes of the unturned blank.
 const Mapped=(()=>{
   const {sub,dot,cross}=Solid;
+  // Eight corners, eight integration points and centre. Coordinates are
+  // translated to node 0 and projected onto the blank frame by the caller.
+  const signs=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+  const gauss=signs.map(s=>s.map(x=>x/Math.sqrt(3)));
+  function derivatives(g){
+    return signs.map(v=>v.map((s,i)=>{
+      const a=(i+1)%3,b=(i+2)%3;
+      return s*(1+v[a]*g[a])*(1+v[b]*g[b])/8;
+    }));
+  }
+  const probes=[[0,0,0],...gauss,...signs].map(derivatives);
+  function jacobian(x,d){
+    // columns are the covariant base vectors, inverse rows the duals.
+    const columns=[[0,0,0],[0,0,0],[0,0,0]];
+    for(let n=0;n<8;n++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)columns[j][k]+=x[n][k]*d[n][j];
+    const co=columns.map((_,j)=>cross(columns[(j+1)%3],columns[(j+2)%3]));
+    const det=dot(columns[0],co[0]);
+    return {columns,co,det};
+  }
+  function inspect(x){
+    const centre=jacobian(x,probes[0]),h=centre.columns.map(v=>Math.hypot(...v));
+    let min=Infinity,max=0,scaled=1,aspect=1,warp=0;
+    for(const d of probes){
+      const {columns,det}=d===probes[0]?centre:jacobian(x,d);
+      if(!(det>1e-12&&Number.isFinite(det)))throw Error('要素の反転またはつぶれを検出しました。切り口や分割を確認してください。');
+      const lengths=columns.map(v=>Math.hypot(...v));
+      min=Math.min(min,det);max=Math.max(max,det);
+      scaled=Math.min(scaled,det/(lengths[0]*lengths[1]*lengths[2]));
+      aspect=Math.max(aspect,Math.max(...lengths)/Math.min(...lengths));
+      for(let j=0;j<3;j++)warp=Math.max(warp,Math.hypot(...sub(columns[j],centre.columns[j]))/h[j]);
+    }
+    const box=warp<1e-9&&centre.columns.every((v,j)=>v[j]>0&&v.every((s,k)=>k===j||Math.abs(s)<h[j]*1e-9));
+    return {scaled,ratio:min/max,aspect,warp,min,max,box};
+  }
+  // Engineering components of sym(a tensor b) in the blank frame.
+  function sym(a,b){
+    return [a[0]*b[0],a[1]*b[1],a[2]*b[2],a[0]*b[1]+a[1]*b[0],
+      a[1]*b[2]+a[2]*b[1],a[2]*b[0]+a[0]*b[2]];
+  }
+  // Full bricks only. Covariant natural strains, pulled back by the
+  // inverse transpose and inverse of J(0). Normalising the dual vectors
+  // merely rescales the nine internal coordinates. The determinant ratio
+  // is essential: the extra modes must integrate to zero on a taper.
+  function enhance(mat,x,basis,D){
+    const zero=jacobian(x,probes[0]);
+    const dual=zero.co.map(v=>Solid.mul(v,1/Math.hypot(...v)));
+    const project=dual.flatMap(a=>dual.map(b=>Float64Array.from(sym(b,a))));
+    const H=project.map(()=>new Float64Array(9)),rows=project.map(()=>new Float64Array(24));
+    const unit=[[1,0,0],[0,1,0],[0,0,1]];
+    const DM=project.map(v=>D.map(r=>r.reduce((s,w,i)=>s+w*v[i],0)));
+    for(const [p,g] of gauss.entries()){
+      const d=probes[p+1],{co,det}=jacobian(x,d);
+      const B=d.flatMap(v=>{
+        const grad=unit.map((_,i)=>(v[0]*co[0][i]+v[1]*co[1][i]+v[2]*co[2][i])/det);
+        return unit.map(e=>sym(e,grad));
+      });
+      for(let i=0;i<9;i++){
+        const w=zero.det*g[Math.floor(i/3)];
+        for(let k=0;k<6;k++){
+          const a=w*DM[i][k];
+          for(let j=0;j<24;j++)rows[i][j]-=a*B[j][k];
+          for(let j=0;j<=i;j++)H[i][j]+=a*project[j][k]*g[Math.floor(j/3)]*zero.det/det;
+        }
+      }
+    }
+    // H = L L^T, rows = -L^-1 K_ad. Subtract rows^T rows in world
+    // coordinates, then back substitute for the local recovery operator.
+    const K=mat.K.slice(),world=new Float64Array(24);
+    for(let i=0;i<9;i++){
+      const row=rows[i],scale=H[i][i];
+      for(let j=0;j<=i;j++){
+        for(let k=0;k<j;k++)H[i][j]-=H[i][k]*H[j][k];
+        if(i===j){
+          if(!(H[i][i]>scale*1e-12))return null;
+          H[i][i]=Math.sqrt(H[i][i]);
+          for(let k=0;k<24;k++)row[k]/=H[i][i];
+        }else{
+          H[i][j]/=H[j][j];
+          for(let k=0;k<24;k++)row[k]-=H[i][j]*rows[j][k];
+        }
+      }
+      for(let p=0;p<24;p+=3)for(let k=0;k<3;k++)
+        world[p+k]=row[p]*basis[0][k]+row[p+1]*basis[1][k]+row[p+2]*basis[2][k];
+      for(let a=0;a<24;a++)for(let b=0;b<=a;b++){
+        K[24*a+b]-=world[a]*world[b];K[24*b+a]=K[24*a+b];
+      }
+    }
+    for(let i=8;i>=0;i--)for(let p=0;p<24;p++){
+      for(let j=i+1;j<9;j++)rows[i][p]-=H[j][i]*rows[j][p];
+      rows[i][p]/=H[i][i];
+    }
+    return {...mat,K,i9:{rows,project,det0:zero.det}};
+  }
   function element(points,basis,D,grain,corners,trim,frame=Model.woodAxes({grain})){
     const K=new Float64Array(576),sig=new Float64Array(24),volumes=new Float64Array(8);
     const tau=[new Float64Array(24),new Float64Array(24)];
@@ -8367,7 +8536,28 @@ const Mapped=(()=>{
     for(let i=0;i<24;i++)for(let j=0;j<i;j++)K[j*24+i]=K[i*24+j];
     return {K,sig,tau,cross:crossRows,volumes};
   }
-  function mesh(model,step,corners,law){
+  // Confine each end's skew to a transition zone. Keep both end planes,
+  // the centre line and the two transverse coordinates exactly. Do not move
+  // rows used to interpolate a prescribed line, point or manual target.
+  function gradeEnds(m,b){
+    if(!b.miter||Model.round(b)||b.operations&&CutSolid.has(b))return null;
+    if(Model.loads(m).some(l=>l.part===b.id&&l.kind!=='area'&&l.kind!=='none')||
+      Model.supports(m).some(s=>s.part===b.id&&Model.supportScope(s)!=='area')||
+      Model.targets(b).some(pass=>pass.some(t=>!t.grid)))return null;
+    const axis=Stock.axes(b)[0],across=b.miter.across;
+    const change=[0,1].map(i=>Solid.inset(b,i,true)-Solid.inset(b,i,false));
+    const length=b.size[axis]-(Math.abs(change[0])+Math.abs(change[1]))/2;
+    // A half-width offset consumes at most 20% of a transition interval.
+    const span=change.map(v=>2.5*Math.abs(v)/length);
+    if(span[0]+span[1]>.8)return null;
+    return t=>{
+      const p=BodyMesh.at(b,t),s=t[axis];
+      const gain=(i,r)=>change[i]?(Math.max(0,1-r/span[i])-(1-r))*change[i]:0;
+      const shift=(t[across]-.5)*(gain(0,s)-gain(1,1-s));
+      return Solid.add(p,Solid.mul(Solid.basis(b)[axis],shift));
+    };
+  }
+  function mesh(model,step,corners,law,grade=false){
     const splits=Model.splitParts(model),rests=Model.supports(model);
     if(!(step>0)||BodyMesh.count(model.parts,step,rests,splits)>Model.cellLimit)throw Error('要素数が上限を超えました。部品数や寸法を減らしてください。');
     const pt=[],cells=[],blocks=[],grids=[],quality=[];
@@ -8389,13 +8579,14 @@ const Mapped=(()=>{
         const {info}=CutMesh.layout(b,step,rests,splits);
         if(info)quality.push({part,...info});
         grids.push({cut:true});
-        for(const c of CutMesh.mesh(b,step,rests,pt,corners,splits))record(c);
+        for(const c of CutMesh.mesh(b,step,rests,pt,corners,splits,grade))record(c);
         blocks.push(group);continue;
       }
       const node=([i,j,k])=>base+(i*(n[1]+1)+j)*(n[2]+1)+k;
+      const position=grade&&gradeEnds(model,b)||((t)=>BodyMesh.at(b,t));
       grids.push({n,node,knots});
       for(let i=0;i<=n[0];i++)for(let j=0;j<=n[1];j++)for(let k=0;k<=n[2];k++)
-        pt.push(BodyMesh.at(b,[knots[0][i],knots[1][j],knots[2][k]]));
+        pt.push(position([knots[0][i],knots[1][j],knots[2][k]]));
       for(let i=0;i<n[0];i++)for(let j=0;j<n[1];j++)for(let k=0;k<n[2];k++){
         const pos=[i,j,k],ids=corners.map(q=>node([i+q[0],j+q[1],k+q[2]]));
         const sides=[];
@@ -8407,7 +8598,7 @@ const Mapped=(()=>{
     }
     return {pt,cells,blocks,grids,quality};
   }
-  return {mesh};
+  return {mesh,inspect,gradeEnds,enhance};
 })();
 
 "use strict";
@@ -8766,7 +8957,7 @@ const StressRecovery=(()=>{
     const {pt,disp}=out;
     const mat=model.parts.map(b=>{
       const frame=Model.woodAxes(b),[g,a,c]=frame;
-      return {D:law(g,frame),g,a,b:c,axes:Solid.basis(b),cuts:b.operations?Fabrication.cuts(b):[],slots:new Map()};
+      return {D:law(g,frame),g,a,b:c,order:[g,a,c,3+g,3+(g+2)%3,3+(g+1)%3],axes:Solid.basis(b),cuts:b.operations?Fabrication.cuts(b):[],slots:new Map()};
     });
     const trimByCell=new Map(trimmed.map(t=>[t.c,t]));
     for(const t of trimmed)mat[cells[t.c].part].cut=true;
@@ -8805,8 +8996,27 @@ const StressRecovery=(()=>{
       }
       return material;
     }
+    // Compute D M alpha once per cell, with the same signed engineering
+    // components as sample(). Reuse across all 8 points, including SPR/ZZ.
+    const extra=new Float64Array(18);
+    function internal(i9,{D,order}){
+      extra.fill(0);
+      for(let j=0;j<3;j++)for(let k=0;k<3;k++){
+        const row=i9.rows[3*j+k];
+        let a=0;
+        for(let i=0;i<24;i++)a+=row[i]*u[i];
+        for(let t=0;t<6;t++){
+          const law=D[order[t]];
+          if(i9.project){
+            const v=i9.project[3*j+k];
+            for(let r=0;r<6;r++)extra[6*j+t]+=law[r]*v[r]*a;
+          }else extra[6*j+t]+=law[i9.modeRows[j][k]]*a;
+        }
+      }
+    }
     for(const [index,c] of cells.entries()){
-      const material=prepare(c);
+      const material=prepare(c),i9=c.material.i9;
+      if(i9)internal(i9,material);
       if(c.trim){
         // A grid corner may be in the void. Evaluate B*u only at vertices
         // of retained solids, including intersections on the cutter wall.
@@ -8819,6 +9029,11 @@ const StressRecovery=(()=>{
       }
       for(let j=0;j<8;j++){
         const det=sample(x,u,gradients[j],material,samples[j]);
+        if(i9){
+          const [a,b,d]=gauss[j];
+          const ratio=i9.project?i9.det0/det:1;
+          for(let t=0;t<6;t++)samples[j][t]+=ratio*(a*extra[t]+b*extra[t+6]+d*extra[t+12]);
+        }
         if(integration){
           const offset=7*(8*index+j);
           integration.set(samples[j],offset);integration[offset+6]=det;
@@ -8973,11 +9188,16 @@ const PatchRecovery=(()=>{
     for(const [i,c] of cells.entries()){
       if(c.grid)param.set(c.grid,4*i);
       if(i%256===0)progress('patch',i,cells.length+size);
-      prepare(c);
+      // Non-affine cells require B(0) u at the centre, where M(0) = 0.
+      if(!c.material.i9||c.material.i9.project)prepare(c);
       const part=c.part,trim=c.trim;
       const add=(ids,at,weight,grad,tets)=>{
         const stress=new Float64Array(6);
-        evaluate(grad,part,stress);
+        if(c.material.i9&&!c.material.i9.project){
+          // On a rectangular cell the mean equals the centre. Read the
+          // corrected field directly so SPR and ZZ share one stress source.
+          for(let g=0;g<8;g++)for(let k=0;k<6;k++)stress[k]+=integration[7*(8*i+g)+k]/8;
+        }else evaluate(grad,part,stress);
         const slots=ids.map(id=>slot(part,id)),entry={cell:i,at,stress,slots,weight,tets};
         for(const j of slots)incident[j].push(entry);
         pieces.push(entry);
@@ -9339,9 +9559,162 @@ const Elastic = (() => {
     }
     return project;
   }
-  function prepare(model,step,mapped,progress){
+  // Nine incompatible gradient modes on rectangular bricks. In the member
+  // frame J0 is diagonal and constant. Absorb 2/h_j into each unknown:
+  // a mode contributes g_j to one engineering strain component. With the
+  // orthotropic D below, H is diagonal: integral(g_j^2) D_rr = V D_rr/3.
+  const modeRows=[[0,3,5],[1,3,4],[2,4,5]];
+  function condenseI9(material,size,basis,D){
+    const rows=Array.from({length:9},()=>new Float64Array(24));
+    const volume=size[0]*size[1]*size[2];
+    for(const corner of corners){
+      const g=corner.map(s=>(2*s-1)/Math.sqrt(3)),B=strain(size,g);
+      for(let j=0;j<3;j++)for(let k=0;k<3;k++){
+        const r=modeRows[j][k],row=rows[3*j+k];
+        // alpha = -inv(H) K_ad d, with d in the member frame.
+        const w=-3*g[j]/(8*D[r][r]);
+        for(let a=0;a<6;a++)if(D[r][a]){
+          const t=w*D[r][a];
+          for(let p=0;p<24;p++)row[p]+=t*B[a][p];
+        }
+      }
+    }
+    const K=material.K.slice(),world=new Float64Array(24);
+    for(let i=0;i<9;i++){
+      const row=rows[i],r=modeRows[Math.floor(i/3)][i%3];
+      for(let p=0;p<24;p+=3)for(let k=0;k<3;k++)
+        world[p+k]=row[p]*basis[0][k]+row[p+1]*basis[1][k]+row[p+2]*basis[2][k];
+      const h=volume*D[r][r]/3;
+      for(let a=0;a<24;a++)for(let b=0;b<=a;b++){
+        K[24*a+b]-=h*world[a]*world[b];
+        K[24*b+a]=K[24*a+b];
+      }
+    }
+    // All extra strains vanish at the centre. Keep the centre operators
+    // and supply the internal rows for consistent Gauss point stresses.
+    return {...material,K,i9:{rows,modeRows}};
+  }
+  // A conforming displacement trace is shared across each interface.
+  // Enhanced gradients are condensed independently, with no extra DOFs.
+  function applyI9(model,body,automatic){
+    const {cells,blocks,pt}=body;
+    const keep=reason=>({i9:0,q1:cells.length,modeBytes:0,reason});
+    const reason=automatic&&Model.q1Reason(model);
+    if(reason)return keep(reason);
+    // Only modify materials after the geometric checks for every member.
+    // A rejected automatic mesh must never leave partly condensed cells.
+    const plans=[];
+    let count=0,bytes=0;
+    const reasons=new Set();
+    for(const [part,b] of model.parts.entries()){
+      const block=blocks[part],basis=Solid.basis(b),sizes=new Map();
+      if(Model.round(b)||b.miter){
+        reasons.add(Model.round(b)?'丸棒':'斜め切り');
+        continue;
+      }
+      // Keep a one-node halo on the Q1 side of clipped or exposed cuts.
+      // Even equal-sized neighbouring cells can share a cached material,
+      // so the classification must be per cell, never per material.
+      const border=new Set();
+      const machined=b.operations?.some(o=>!o.disabled);
+      let warped=false;
+      for(const c of block){
+        if(c.trim||c.floors?.length||c.exposed?.some(f=>!c.sides.includes(f))){
+          for(const id of c.n)border.add(id);
+          reasons.add('加工境界');continue;
+        }
+        const base=pt[c.n[0]],end=Solid.sub(pt[c.n[6]],base);
+        const size=basis.map(axis=>Solid.dot(axis,end));
+        let irregular=c.grid||size.some(v=>!(v>0));
+        for(let i=1;i<8;i++){
+          const q=Solid.sub(pt[c.n[i]],base);
+          for(let k=0;k<3;k++)
+            if(Math.abs(Solid.dot(basis[k],q)-corners[i][k]*size[k])>1e-8*size[k])irregular=true;
+        }
+        if(irregular){
+          if(!machined){warped=true;break;}
+          // Body-fitted holes intentionally distort the surrounding ring.
+          for(const id of c.n)border.add(id);
+          reasons.add('加工境界');continue;
+        }
+        if(!sizes.has(c.material))sizes.set(c.material,size);
+      }
+      if(automatic&&(border.size||warped))return keep(warped?'ゆがんだ要素':'加工境界');
+      if(warped){reasons.add('ゆがんだ要素');continue;}
+      plans.push({b,basis,block,border,sizes});
+    }
+    for(const {b,basis,block,border,sizes} of plans){
+      const D=elasticity(b.grain,model.wood,Model.woodAxes(b)),condensed=new Map();
+      for(const c of block){
+        if(border.size&&c.n.some(id=>border.has(id)))continue;
+        const mat=c.material;
+        if(!condensed.has(mat)){
+          const enhanced=condenseI9(mat,sizes.get(mat),basis,D);
+          condensed.set(mat,enhanced);
+          bytes+=enhanced.i9.rows.reduce((sum,a)=>sum+a.byteLength,0);
+        }
+        c.material=condensed.get(mat);count++;
+      }
+    }
+    return {i9:count,q1:cells.length-count,modeBytes:bytes,reason:[...reasons].join('・')};
+  }
+  // Trial thresholds, not an error estimator. Preserve the retained-volume
+  // quadrature and a one-node buffer around partially filled background cells.
+  const shapeLimits={scaled:.95,ratio:.8,aspect:8,warp:.12};
+  function byQuality(model,body,enabled){
+    const {cells,blocks,pt}=body;
+    const stats={scaled:1,ratio:1,aspect:1,warp:0,min:Infinity,max:0,box:0,general:0,
+      retained:0,wall:0,shape:0,failed:0,limits:shapeLimits};
+    let i9=0,modeBytes=0;
+    for(const [part,b] of model.parts.entries()){
+      const block=blocks[part],basis=Solid.basis(b),buffer=new Set(),cache=new Map();
+      const D=elasticity(b.grain,model.wood,Model.woodAxes(b));
+      for(const c of block)if(c.trim)for(const n of c.n)buffer.add(n);
+      for(const c of block){
+        const mat=c.material;
+        let entry=cache.get(mat);
+        if(!entry){
+          const o=pt[c.n[0]];
+          const x=c.n.map(n=>basis.map(v=>Solid.dot(v,Solid.sub(pt[n],o))));
+          const q=Mapped.inspect(x);
+          for(const k of ['scaled','ratio','min'])stats[k]=Math.min(stats[k],q[k]);
+          for(const k of ['aspect','warp','max'])stats[k]=Math.max(stats[k],q[k]);
+          entry={x,q};
+          if(!c.trim)cache.set(mat,entry);
+        }
+        const {x,q}=entry;
+        if(c.trim||c.floors?.length||c.n.some(n=>buffer.has(n))){stats.retained++;continue;}
+        if(c.exposed?.some(f=>!c.sides.includes(f))||
+           Model.round(b)&&c.sides.some(f=>BodyMesh.wall(b,f))||
+           b.miter&&c.sides.some(f=>(f>>1)===Stock.axes(b)[0]&&b.miter.angles[f%2])){
+          stats.wall++;continue;
+        }
+        if(q.scaled<shapeLimits.scaled-1e-9||q.ratio<shapeLimits.ratio-1e-9||
+           q.aspect>shapeLimits.aspect+1e-9||q.warp>shapeLimits.warp+1e-9){
+          stats.shape++;continue;
+        }
+        if(!enabled)continue;
+        if(entry.enhanced===undefined){
+          const a=entry.enhanced=q.box?condenseI9(mat,x[6],basis,D):Mapped.enhance(mat,x,basis,D);
+          if(a)for(const row of [...a.i9.rows,...a.i9.project??[]])modeBytes+=row.byteLength;
+        }
+        if(!entry.enhanced){stats.failed++;continue;}
+        c.material=entry.enhanced;
+        stats[q.box?'box':'general']++;i9++;
+      }
+    }
+    const reasons=[];
+    if(enabled){
+      if(stats.retained+stats.wall)reasons.push('加工境界');
+      if(stats.shape)reasons.push('要素の形状');
+      if(stats.failed)reasons.push('内部行列');
+    }
+    return {i9,q1:cells.length-i9,modeBytes,reason:reasons.join('・'),metrics:stats};
+  }
+  function prepare(model,step,mapped,progress,formulation){
     progress("mesh");
-    const body=mapped?Mapped.mesh(model,step,corners,(g,axes)=>elasticity(g,model.wood,axes)):mesh(model,step);
+    const grade=formulation==='quality'||formulation==='qualityQ1';
+    const body=mapped?Mapped.mesh(model,step,corners,(g,axes)=>elasticity(g,model.wood,axes),grade):mesh(model,step);
     const {pt,cells,blocks}=body,pinned=new Uint8Array(pt.length);
     if(mapped)body.restraints=Conditions.constrain(model,body,pinned,faces);
     else for(const [i,b] of model.parts.entries()){
@@ -9365,6 +9738,8 @@ const Elastic = (() => {
         c.material=cache.get(key);
       }
     }
+    body.forms=grade?byQuality(model,body,formulation==='quality'):
+      formulation!=='Q1'?applyI9(model,body,formulation==='auto'):{i9:0,q1:cells.length,modeBytes:0,reason:''};
     if(mapped){
       const append=(r,c,v)=>{(joints[r]??=[]).push(c,v);};
       const project=body.rotations?projectClamps(body,indices,append):append;
@@ -9417,12 +9792,16 @@ const Elastic = (() => {
     if(!["auto","direct","pcg"].includes(requestedMethod))throw Error("未知の解析方法です。");
     const budget=requestedMethod==="auto"?budgetBytes:null;
     if(requestedMethod==="auto" && (!Number.isFinite(budget)||budget<=0))throw Error("メモリの設定を確認してください。");
-    const key=JSON.stringify([Model.analysisMode,mapped,step,requestedMethod,budget,focus,model.wood,model.parts,model.joints,Model.supports(model),Model.splitParts(model),
+    const formulation=options.formulation??'Q1';
+    if(!['Q1','I9','auto','quality','qualityQ1'].includes(formulation))throw Error('要素方式を確認してください。');
+    const graded=formulation==='quality'||formulation==='qualityQ1';
+    const ends=graded&&mapped?model.parts.map(b=>!!Mapped.gradeEnds(model,b)):null;
+    const key=JSON.stringify([Model.analysisMode,formulation,ends,mapped,step,requestedMethod,budget,focus,model.wood,model.parts,model.joints,Model.supports(model),Model.splitParts(model),
       model.joints.some(j=>j.flex)?[model.capacityMaterial,model.slipTests]:null]);
     const reused=cache.key===key && !!cache.system;
     if(!reused){
       cache.system=null;cache.key=null;
-      const system=prepare(model,step,mapped,progress);
+      const system=prepare(model,step,mapped,progress,formulation);
       system.fallback=choose(system,mapped,requestedMethod,budget,progress);
       cache.system=system;
       cache.key=key;
@@ -9601,7 +9980,11 @@ const Elastic = (() => {
     }
     const edgeShifts=loads?.edges?.map(samples=>samples.map(({ids,w})=>
       [0,1,2].map(k=>ids.reduce((sum,id,j)=>sum+disp[id][k]*w[j],0))));
-    return {edgeShifts,focus,recovery,requestedMethod,fallback,budgetBytes:budget,analysisMode:Model.analysisMode,
+    const forms=system.forms;
+    const used=forms.i9?(forms.q1?'I9+Q1':'I9'):'Q1';
+    return {requestedFormulation:formulation,formulation:used,forms,
+      formFallback:!forms.i9&&forms.reason?forms.reason+'を含むため':null,
+      edgeShifts,focus,recovery,requestedMethod,fallback,budgetBytes:budget,analysisMode:Model.analysisMode,
       directBytes:system.estimate?.estimateBytes,workScore:score,factorWork:system.estimate?.factorWork,
       factorReused,selection:system.selection??fallback,
       volume,totalVolume,quality:system.quality,transverseMax,transverseMin,transverseMaxPart,transverseMinPart,shearPeak,shearPart,shearAt,shearDisplacement,mapped,grids,method,step,reused,reactions,gravity:loads?.gravity??[],moment,jointLoads,csrBytes:matrix.bytes,factorBytes:factor?.bytes||0,dof:matrix.n,pt:out.pt,disp:out.disp,trimmed,surface,peak,peakPart,peakAt,peakDisplacement,compression,compressionPart,compressionAt,compressionDisplacement,probe,maxDisplacement,reaction,applied,residual,iterations,elements:cells.length};
@@ -9618,11 +10001,11 @@ self.onmessage = e => {
     lastStage=stage; lastSent=now;
     self.postMessage({progress:{stage,done,total}});
   }
-  const {model,step,method,mapped,budgetBytes,focus,analysisMode}=e.data;
+  const {model,step,method,mapped,budgetBytes,focus,analysisMode,formulation}=e.data;
   try {
     Model.setAnalysisMode(analysisMode ?? 'standard');
     const started=performance.now();
-    const result=Elastic.solve(model,step,method,cache,mapped,{budgetBytes,progress,focus,recover:StressRecovery.recover,patch:PatchRecovery.calculate});
+    const result=Elastic.solve(model,step,method,cache,mapped,{budgetBytes,progress,focus,formulation,recover:StressRecovery.recover,patch:PatchRecovery.calculate});
     result.solveMs=performance.now()-started;
     // Only transfer arrays allocated for this result, never cached mesh or factors.
     self.postMessage({result},[...Object.values(result.volume),...Object.values(result.recovery),...Object.values(result.recovery.spr),...Object.values(result.recovery.zz)].filter(ArrayBuffer.isView).map(a=>a.buffer));
@@ -14848,6 +15231,15 @@ const Model = (() => {
   // Fractional snap positions need the same tolerant contact tests as rotations.
   const special=b=>b.basis!==undefined||b.miter!==undefined||b.size.some(v=>!Number.isInteger(v));
   const round=b=>b.profile==='round';
+  // Eligibility shared by the worker and pinned-design comparisons.
+  function q1Reason(m){
+    for(const b of m.parts){
+      if(round(b))return '丸棒';
+      if(b.miter)return '斜め切り';
+      if(b.operations?.some(o=>!o.disabled))return '輪郭・穴・溝などの加工';
+    }
+    return '';
+  }
   const midpoint=(b,k)=>b.p[k]+b.size[k]/2;
   const radius=b=>b.size[b.cutAxes[1]]/2;
   const directions=[[0,2,1],[1,0,2],[2,0,1]];
@@ -15271,7 +15663,7 @@ const Model = (() => {
   }
   return {defaultForce,maxParts,partLimitMessage,remainingCopies,analysisModes,setAnalysisMode,get analysisMode(){return analysisMode;},
     get cellLimit(){return analysisModes[analysisMode].limit;},
-    woodAxes,axesByKind,kind,focused,focus,targets,refineLines,splitNear,teachingWood,checkWood,advanced,loads,splitParts,supports,hinged,clamped,localClamps,supportScope,newSupports,directedLoad,mapped,isFree,nextName,numbered,special,sameUnit,members,translated,profiles,round,radius,directions,blankMember,memberBounds,freePosition,createMember,inFront,capContact,radialGap,grid,meshStep,elementCount,overlaps,checkLocks,checkOverlap,labels,jointTypes:joints,clone,part,initial,end,contact,key,candidates,inspect,ready,checkSupport,range,supportFace,loadAxes,line};
+    q1Reason,woodAxes,axesByKind,kind,focused,focus,targets,refineLines,splitNear,teachingWood,checkWood,advanced,loads,splitParts,supports,hinged,clamped,localClamps,supportScope,newSupports,directedLoad,mapped,isFree,nextName,numbered,special,sameUnit,members,translated,profiles,round,radius,directions,blankMember,memberBounds,freePosition,createMember,inFront,capContact,radialGap,grid,meshStep,elementCount,overlaps,checkLocks,checkOverlap,labels,jointTypes:joints,clone,part,initial,end,contact,key,candidates,inspect,ready,checkSupport,range,supportFace,loadAxes,line};
 })();
 
 "use strict";
@@ -15293,14 +15685,75 @@ const Adaptive=(()=>{
     }
     return {passes:[...(r.focus?.passes??[]),marks],previous:r.elements};
   }
+  // Rank cells touching the actual retained boundary, not virtual nodes
+  // in a clipped-out void. Use the original cell parameters on fitted rims.
+  function boundary(r,model){
+    const d=r.recovery,z=d?.zz;
+    if(!z||!d.rimCount)return null;
+    const clipped=new Map(r.trimmed.map(t=>[t.c,t.polys]));
+    const candidates=[],axes=model.parts.map(b=>{
+      const cuts=Fabrication.active(b);
+      if(!cuts.length)return [];
+      const normal=Fabrication.faceOf(b,cuts[0])>>1;
+      // Blind holes and pockets also need resolution across the floor.
+      const through=cuts.every(o=>(Fabrication.faceOf(b,o)>>1)===normal&&
+        (o.depth==null||o.depth>=b.size[normal]));
+      return through&&!b.miter?[0,1,2].filter(k=>k!==normal):[0,1,2];
+    });
+    for(let cell=0;cell<r.elements;cell++){
+      const part=r.volume.parts[cell];
+      if(!axes[part].length)continue;
+      const polys=clipped.get(cell);
+      const nodes=polys?polys.flat(2):r.volume.nodes.subarray(8*cell,8*cell+8);
+      let peak=-1,jump=0;
+      for(const id of nodes){
+        const i=d.lookup[id<d.base?part*d.base+id:d.offset+id-d.base];
+        if(!d.boundary[i]||d.parts[i]!==part)continue;
+        const value=Math.abs(d.normal[i]);
+        peak=Math.max(peak,value);
+        jump=Math.max(jump,d.hi[i]-d.lo[i]);
+      }
+      if(peak<0)continue;
+      const grid=z.param&&z.param[4*cell]>=0?Array.from(z.param.subarray(4*cell,4*cell+4)):undefined;
+      const point=Array.from(z.centers.subarray(3*cell,3*cell+3));
+      candidates.push({cell,part,point,grid,peak,jump,energy:z.energy[cell]});
+    }
+    if(!candidates.some(c=>c.peak>0||c.energy>0||c.jump>0))return null;
+    // Limit the number of planes: avoid splitting every thickness layer
+    // for a through cut. The same physical extremum may touch several cells.
+    const marks=[],seen=new Set();
+    function add(c){
+      const {cell,part,point,grid}=c;
+      const local=grid??Fabrication.local(model.parts[part],point,[0,1,2]);
+      const key=[part,...axes[part].map(k=>local[k].toFixed(7)),grid?.[3]].join('/');
+      if(seen.has(key)||seen.size>=6)return;
+      seen.add(key);
+      for(const axis of axes[part])marks.push({cell,part,point,grid,axis});
+    }
+    for(const key of ['peak','energy','jump']){
+      const best=candidates.reduce((a,c)=>c[key]>a[key]?c:a);
+      if(best[key]>0)add(best);
+    }
+    candidates.sort((a,b)=>b.peak-a.peak||b.energy-a.energy||a.cell-b.cell);
+    for(const c of candidates){
+      if(seen.size>=6||c.peak<.75*candidates[0].peak)break;
+      add(c);
+    }
+    if(!marks.length)return null;
+    return {kind:'boundary',passes:[...(r.focus?.passes??[]),marks],previous:r.elements};
+  }
   // Do the potentially expensive capacity check in the worker. Thin
   // structures may admit a split along a single axis only.
   function prepare(model,step,mapped,focus){
     const previous=focus.passes.slice(0,-1),marks=focus.passes.at(-1);
     const choices=[];
     for(let n=marks.length;n>0;n=Math.floor(n/2))choices.push(marks.slice(0,n));
-    const b=model.parts[marks[0].part];
-    for(const axis of [0,1,2].sort((a,c)=>b.size[c]-b.size[a]))choices.push([{...marks[0],axis}]);
+    if(focus.kind==='boundary'){
+      for(const m of marks.slice(1,3))choices.push([m]);
+    }else{
+      const b=model.parts[marks[0].part];
+      for(const axis of [0,1,2].sort((a,c)=>b.size[c]-b.size[a]))choices.push([{...marks[0],axis}]);
+    }
     for(const list of choices){
       const next={...focus,passes:[...previous,list]};
       const m=Model.focused(model,next);
@@ -15309,7 +15762,7 @@ const Adaptive=(()=>{
     }
     throw Error(Model.cellLimit.toLocaleString('ja-JP')+'要素の上限内で分割を増やせません。');
   }
-  return {mark,prepare};
+  return {mark,boundary,prepare};
 })();
 
 "use strict";
@@ -16658,9 +17111,9 @@ const CutDomain=(()=>{
 const CutMesh=(()=>{
   const cache=new WeakMap(),near=(a,b)=>Math.abs(a-b)<1e-7;
   const trimmed=b=>Fabrication.complex(b)||Fabrication.active(b).some(o=>['fillet','outline','bevel'].includes(o.kind));
-  function layout(b,step,rests,splitParts=[]){
+  function layout(b,step,rests,splitParts=[],grade=false){
     const splitLine=splitParts.includes(b.id);
-    const cuts=Fabrication.cuts(b),old=cache.get(b),key=JSON.stringify([Model.cellLimit,step,rests,b.miter,splitLine]);
+    const cuts=Fabrication.cuts(b),old=cache.get(b),key=JSON.stringify([Model.cellLimit,step,rests,b.miter,splitLine,grade]);
     if(old?.cuts===cuts&&old.key===key)return old.layout;
     // A fitted bore or end taper can shift the inserted grid row away
     // from the requested point. Use blank-aligned cut cells in that case.
@@ -16755,7 +17208,11 @@ const CutMesh=(()=>{
       let levels=Array.from({length:count+1},(_,j)=>(j/count)**2);
       for(const pass of passes)levels=Model.splitNear(levels,pass.map(q=>q.grid?.[3]).filter(t=>t>=0));
       for(let j=0;j<levels.length-1;j++){
-        const layer=(p,i)=>disk(p).map((t,k)=>t+(p[k]-t)*levels[i]);
+        // Keep both the rim and the outer square fixed. A linear component
+        // limits the aspect ratio at the bore. Adaptive marks use the
+        // original parameter so splitting does not move existing layers.
+        const radius=i=>grade?(levels[i]+Math.sqrt(levels[i]))/2:levels[i];
+        const layer=(p,i)=>disk(p).map((t,k)=>t+(p[k]-t)*radius(i));
         for(const [i,p] of boundary.entries()){
           const q=boundary[(i+1)%boundary.length];
           // Preserve the source edge and ring interval. A Cartesian position
@@ -16771,8 +17228,8 @@ const CutMesh=(()=>{
     const layout={rims,taper,axes,size,Z,quads,count,present};
     cache.set(b,{cuts,key,layout});return layout;
   }
-  function mesh(b,step,rests,pt,corners,splitParts=[]){
-    const {world,taper,axes,size,Z,quads,present}=layout(b,step,rests,splitParts);
+  function mesh(b,step,rests,pt,corners,splitParts=[],grade=false){
+    const {world,taper,axes,size,Z,quads,present}=layout(b,step,rests,splitParts,grade);
     const map=new Map(),cells=[],local=new Map(),shared=new Map();
     const sides=[[0,4,7,3],[1,2,6,5],[0,1,5,4],[3,7,6,2],[0,3,2,1],[4,5,6,7]];
     function node(p,z){
@@ -22554,6 +23011,21 @@ const Research=(()=>{
   function adaptValues(r){
     return [r.elements,fmt(r.recovery.zz.relative)+' %',fmt(r.maxDisplacement),fmt(Stress.averaged(r,'normal','spr').peak)];
   }
+  function rimAnchor(r){
+    const d=r.recovery;
+    // A result can have only compression, only tension or zero stress.
+    let i=d.rimHigh;
+    if(i<0||-d.normal[d.rimLow]>d.normal[i])i=d.rimLow;
+    if(i<0)i=d.boundary.findIndex(Boolean);
+    return {part:d.parts[i],point:r.pt[d.points[i]]};
+  }
+  function rimValues(r,anchor){
+    const d=r.recovery;
+    const same=d.points.findIndex((id,j)=>d.boundary[j]&&d.parts[j]===anchor.part&&
+      r.pt[id].every((x,k)=>Math.abs(x-anchor.point[k])<1e-6));
+    return [r.elements,fmt(d.zz.relative)+' %',d.rimHigh<0?'—':fmt(d.normal[d.rimHigh]),
+      d.rimLow<0?'—':fmt(d.normal[d.rimLow]),same<0?'—':fmt(d.normal[same])];
+  }
   function updateAdaptive(r){
     $('adaptLimit').textContent=Model.cellLimit.toLocaleString('ja-JP');
     const z=r.recovery.zz,saved=autoRuns.get(r),base=refined.get(r),start=$('adaptRun');
@@ -22562,41 +23034,53 @@ const Research=(()=>{
     $('showZZ').disabled=z.worst<0;
     $('adaptRestore').hidden=!saved;
     start.hidden=!!saved;
+    $('adaptRim').hidden=$('rimGuide').hidden=!!StudentUI||!r.recovery.rimCount||!!saved||!!base;
     start.disabled=!!base||atTarget;
     for(const key of ['adaptTarget','adaptSteps'])$(key).disabled=!!saved||!!base;
     const out=$('adaptReport');out.replaceChildren();
     if(saved){
       const table=el('table'),head=el('tr');
-      for(const v of ['分割','要素数','ZZ推定','変位 mm','引張 MPa'])head.append(el('th',v));
+      const titles=saved.anchor?['分割','要素数','ZZ推定','最大引張','最大圧縮','同じ点']:['分割','要素数','ZZ推定','変位 mm','引張 MPa'];
+      for(const v of titles)head.append(el('th',v));
       table.append(head);
       saved.history.forEach((row,i)=>{
         const tr=el('tr');tr.append(el('th',i?i+'回':'元'));
         for(const v of row)tr.append(el('td',v));
         table.append(tr);
       });
-      out.append(table,el('p','変位は最大値、引張はSPR法で求めた木目方向の最大値です。'));
+      if(saved.anchor){
+        const {part,point}=saved.anchor;
+        const coords=point.map((v,k)=>'XYZ'[k]+' '+Number(v.toFixed(3))).join('　');
+        out.append(table,el('p','加工境界の木目方向の節点平均応力（MPa）。「同じ点」は初回の絶対値が最大の位置です。'),
+          el('p',design.parts[part].name+'　'+coords+' mm（同じ節点がなければ —）'));
+      }else out.append(table,el('p','変位は最大値、引張はSPR法で求めた木目方向の最大値です。'));
     }
     $('adaptNote').textContent=saved?saved.note:base?'局所細分化の結果を元に戻してから試せます。':
-      atTarget?'現在の分割で目標を満たしています。':'目標に達するか、推定値が下がらなくなると終了します。';
+      atTarget?'全体の推定誤差は目標を満たしています。':'自動計算は全体の推定誤差が目標に達するか、下がらなくなると終了します。';
   }
-  async function adapt(){
+  async function adapt(rim=false){
     if(!result?.recovery||$('run').disabled||!commitDrafts()||!result?.recovery||result.focus)return;
     const base=result,target=Number($('adaptTarget').value),limit=Number($('adaptSteps').value);
-    if(base.recovery.zz.relative<=target)return;
-    const history=[adaptValues(base)];
+    if(rim ? !base.recovery.rimCount : base.recovery.zz.relative<=target)return;
+    const anchor=rim?rimAnchor(base):null;
+    const values=r=>rim?rimValues(r,anchor):adaptValues(r);
+    const history=[values(base)];
     let last=base,note='再計算の上限に達しました。目標には届いていません。';
+    if(rim)note='加工境界を細分化しました。鋭い角の最大値は収束しないことがあります。同じ点の変化も確認してください。';
     stop();const mine=job,start=performance.now();
     SolverUI.begin(start);updateAdaptive(base);
     try{
       for(let pass=1;pass<=limit;pass++){
-        const focus=Adaptive.mark(last);
-        if(!focus)break;
-        SolverUI.part('自動細分化 '+pass+'/'+limit);
+        const focus=rim?Adaptive.boundary(last,design):Adaptive.mark(last);
+        if(!focus){note='細分化できる候補がありません。';break;}
+        SolverUI.part((rim?'加工境界を細分化 ':'自動細分化 ')+pass+'/'+limit);
         const next=await calculate(design,base.step,base.requestedMethod,focus);
         if(mine!==job||result!==base)return;
         if(next.elements<=last.elements||next.elements>Model.cellLimit)throw Error('要素数を確認してください。');
         const prev=last.recovery.zz.relative,now=next.recovery.zz.relative;
-        history.push(adaptValues(next));last=next;
+        if(rim&&!next.recovery.rimCount)throw Error('加工境界の節点を確認できません。');
+        history.push(values(next));last=next;
+        if(rim)continue;
         if(now<=target){note='相対推定誤差の目標に達しました。';break;}
         if(now>=prev){note='推定値が下がらなかったため、ここで止めました。元の分割と比較してください。';break;}
       }
@@ -22608,7 +23092,7 @@ const Research=(()=>{
         if(result===base){
           if(last!==base){
             last.seconds=(performance.now()-start)/1000;
-            autoRuns.set(last,{base,history,note});
+            autoRuns.set(last,{base,history,note,anchor});
             result=last;
             displayResults();paint();
             status('自動細分化　'+base.elements+' → '+last.elements+' 要素。'+note);
@@ -22681,6 +23165,11 @@ const Research=(()=>{
         note.textContent='分割 '+(i+1)+' / 3 を計算中';SolverUI.part('分割 '+(i+1)+' / 3');
         const raw=await calculate(design,pitch);
         if(mine!==job)return;
+        if(!StudentUI){
+          const caption=table.createCaption();
+          caption.textContent+=(i?' ／ ':'要素方式　')+raw.formulation;
+          caption.title+=(i?'\n':'')+pitch+' mm　'+SolverUI.describe(raw);
+        }
         const r=method==='element'?raw:Stress.averaged(raw,'normal',method);
         const row=el('tr');
         const values=compare?[pitch,r.elements,r.recovery.zz.relative,Stress.averaged(raw,'normal').peak,r.peak]:[pitch,r.elements,r.maxDisplacement,r.peak,r.compression];
@@ -22704,7 +23193,8 @@ const Research=(()=>{
       Stress.setSampling('zz');
       if(result?.recovery.zz.worst>=0)ResultUI.inspectError(result.recovery.zz.worst);
     };
-    $('adaptRun').onclick=adapt;
+    $('adaptRun').onclick=()=>adapt();
+    $('adaptRim').onclick=()=>adapt(true);
     $('adaptRestore').onclick=()=>{
       const saved=autoRuns.get(result);if(!saved||$('run').disabled)return;
       result=saved.base;displayResults();paint();status('自動細分化の前に戻しました。');
@@ -33043,7 +33533,103 @@ const SolverUI=(()=>{
     if(r.selection==='repeated')return '荷重変更が続き、分解結果を再利用できるため';
     return '';
   }
+  const selected=()=>StudentUI?'auto':$('brickForm').value;
+  // Compare before and after with one element family, even when a cut
+  // exists only on the pinned design. Recompute its cached result if needed.
+  function formulation(){
+    const mode=selected();
+    if(mode==='auto'&&reference&&(Model.q1Reason(design)||Model.q1Reason(reference)))return 'Q1';
+    return mode;
+  }
+  function formNote(r){
+    if(!r)return '自動選択　直方体は I9、加工した部材や丸棒を含む作品は Q1';
+    if(r.formFallback)return 'Q1 を使用（'+r.forms.reason+'）';
+    if(selected()==='auto'&&r.requestedFormulation==='Q1'){
+      const reason=Model.q1Reason(design)||(reference&&Model.q1Reason(reference))||'要素の形状';
+      return (reference?'比較元と現在の作品を Q1 で統一':'Q1 を使用')+'（'+reason+'）';
+    }
+    return describe(r)+' を使用';
+  }
+  function describe(r){
+    return r.formulation==='I9+Q1'?'I9 '+r.forms.i9+' 要素 ／ Q1 '+r.forms.q1+' 要素（'+r.forms.reason+'）':r.formulation;
+  }
+  const comparisons=new WeakMap();
+  function comparable(r){
+    if(!r||r.formFallback||comparisons.has(r))return false;
+    // Replay the accepted boundary passes exactly, without ranking again.
+    if(r.focus)return r.focus.kind==='boundary'&&r.requestedFormulation==='quality'&&r.forms.i9>0;
+    return true;
+  }
+  function sameMesh(a,b){
+    const nodes=a.volume.nodes,other=b.volume.nodes;
+    return nodes.length===other.length&&nodes.every((id,i)=>id===other[i])&&
+      a.pt.length===b.pt.length&&a.pt.every((p,i)=>p.every((x,j)=>x===b.pt[i][j]));
+  }
+  function brickSummary(r){
+    const active=selected(),hint=$('brickHint');
+    if(r||active==='auto')hint.textContent=formNote(r);
+    else if(active==='quality')hint.textContent='穴や斜め切りの周囲の分割を調整し、各要素の形状に応じて I9 と Q1 を使い分けます。';
+    else hint.textContent=active==='I9'?'回転した直方体にも対応します。加工境界付近・丸棒・斜め切り・ゆがんだ部材には Q1 を使います。':'';
+    hint.hidden=!hint.textContent;
+    const values=$('brickValues');
+    values.replaceChildren();
+    const q=r?.forms.metrics;
+    if(q){
+      const box=el('details');
+      box.append(el('summary','メッシュ品質と選択の内訳'));
+      const fmt=x=>x.toFixed(3);
+      box.append(el('p','最小スケールドヤコビアン '+fmt(q.scaled)+' ／ 最小の行列式比 '+fmt(q.ratio)),
+        el('p','最大縦横比 '+fmt(q.aspect)+' ／ 基底の最大相対変化 '+fmt(q.warp)),
+        el('p','I9　直方体 '+q.box+'、中心基底で変換 '+q.general),
+        el('p','Q1　切断・加工面付近 '+(q.retained+q.wall)+'、形状 '+q.shape+'、内部行列 '+q.failed),
+        el('p','形状の指標は元の六面体で評価します。応力の誤差を表す値ではありません。'));
+      values.append(box);
+    }
+    if(comparisons.has(r))values.append(comparisons.get(r));
+    const button=$('brickCompare');
+    button.hidden=!comparable(r);
+    button.textContent=active==='quality'?'同じメッシュで Q1 と比較':Model.q1Reason(design)?'Q1 単独と I9 併用を比較':'同じ条件で Q1 と I9 を比較';
+  }
+  // Compare a second solve on the same mesh without replacing the displayed
+  // result or retaining a second full set of displacement and stress arrays.
+  async function compare(){
+    const current=result;
+    if(!comparable(current)||$('run').disabled||!commitDrafts()||result!==current)return;
+    stop();
+    const mine=job,other=current.requestedFormulation==='quality'?'qualityQ1':current.formulation==='Q1'?'I9':'Q1';
+    begin(performance.now());part((other==='qualityQ1'?'Q1':other)+' で比較');
+    try{
+      const r=await calculate(design,current.step,current.requestedMethod,current.focus??null,other,current.mapped);
+      if(mine!==job||result!==current)return;
+      if(current.focus&&!sameMesh(current,r))throw Error('再計算で分割が変わったため、同じメッシュでの比較を中止しました。');
+      const box=el('div');
+      if(r.formFallback)box.append(el('p',r.formFallback+'、Q1 のみ使用できます。'));
+      else{
+        const table=el('table'),head=el('tr');
+        table.append(el('caption','最大変位と木目方向の最大応力（節点平均）'),head);
+        for(const text of ['要素','最大変位 mm','引張 MPa','圧縮 MPa'])head.append(el('th',text));
+        for(const item of other==='I9'?[current,r]:[r,current]){
+          const row=el('tr'),field=Stress.averaged(item,'normal','nodal');
+          row.append(el('th',item.formulation));
+          for(const value of [item.maxDisplacement,field.peak,field.compression])
+            row.append(el('td',String(Number(value.toPrecision(5)))));
+          table.append(row);
+        }
+        box.append(table);
+        if(current.focus){
+          const peak=({recovery:d})=>d.rimHigh<0?'—':String(Number(d.normal[d.rimHigh].toPrecision(5)));
+          box.append(el('p','加工境界の最大引張（MPa）　Q1 '+peak(r)+' ／ '+current.formulation+' '+peak(current)+'　同じ '+r.elements+' 要素で比較'));
+        }
+        if(r.formulation==='I9+Q1')box.append(el('p',describe(r)));
+      }
+      comparisons.set(current,box);brickSummary(current);
+      status(r.formFallback?'この作品では Q1 のみ使用できます。':'比較を表示しました。作業台は '+current.formulation+' の結果です。');
+    }catch(error){if(mine===job)status(error.message,true);}
+    finally{if(mine===job)end();}
+  }
   function summary(r){
+    if(!StudentUI)brickSummary(r);
+    else $('studentFormInfo').textContent='要素方式　'+formNote(r);
     const auto=$('solver').value==='auto';
     const hint=$('solverHint');
     hint.hidden=!auto;
@@ -33099,6 +33685,7 @@ const SolverUI=(()=>{
       $('analysisTrack').setAttribute('aria-valuemin','1');
       $('analysisTrack').setAttribute('aria-valuemax',String(StudentUI.progress.length));
     }
+    if(!StudentUI)$('brickCompare').disabled=true;
     $('run').disabled=true;$('adaptiveStudy').inert=true;
     $('status').hidden=true;
     $('analysisMeter').hidden=false;$('cancel').hidden=false;
@@ -33109,10 +33696,11 @@ const SolverUI=(()=>{
     const wasRunning=timer!==null;
     clearInterval(timer);timer=null;
     $('analysisMeter').hidden=true;$('cancel').hidden=true;
+    if(!StudentUI)$('brickCompare').disabled=false;
     $('status').hidden=false;$('run').disabled=false;$('adaptiveStudy').inert=false;
     if(StudentUI&&wasRunning)LessonTools.updateRun();
   }
-  return {budget,name,reason,summary,begin,part,update,end};
+  return {budget,name,reason,summary,describe,formulation,compare,begin,part,update,end};
 })();
 
 "use strict";
@@ -34014,6 +34602,7 @@ function displayResults(){
     return {...Stress.averaged(r,'normal',kind),shearPeak:shear.shearPeak,shearPart:shear.shearPart};
   };
   for(const [title,format] of [
+    ...(!StudentUI?[['使用した要素',r=>SolverUI.describe(r)+(r.formFallback?'（代替）':'')]]:[]),
     ['応力の評価',()=>Stress.label(kind)],
     ['相対推定誤差（ZZ法）',r=>Number(r.recovery.zz.relative.toPrecision(4))+' %'],
     ['解析モード',r=>Model.analysisModes[r.analysisMode].label],
@@ -34140,11 +34729,11 @@ function createSolver(url,alternate){
   };
   return w;
 }
-function calculate(m,step,method=$('solver').value,focus=null){
+function calculate(m,step,method=$('solver').value,focus=null,formulation=SolverUI.formulation(),mapped=shapedAnalysis()){
   if(!worker)worker=navigator.onLine
     ?createSolver(workerURL,inlineWorkerURL):createSolver(inlineWorkerURL,workerURL);
   return new Promise((resolve,reject)=>{
-    const input={model:m,step,method,focus,analysisMode:Model.analysisMode,mapped:shapedAnalysis(),budgetBytes:SolverUI.budget()};
+    const input={model:m,step,method,focus,formulation,analysisMode:Model.analysisMode,mapped,budgetBytes:SolverUI.budget()};
     worker.postMessage(input);
     pendingSolve={resolve,reject,input};
   });
@@ -34162,6 +34751,10 @@ $('analysisMode').onchange=()=>{
   resetAnalysis('解析モードを「'+Model.analysisModes[Model.analysisMode].label+'」に変更しました。');
 };
 $('solver').onchange=()=>resetAnalysis('解析方法を変更しました。');
+if(!StudentUI){
+  $('brickForm').onchange=()=>resetAnalysis('要素方式を変更しました。');
+  $('brickCompare').onclick=SolverUI.compare;
+}
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(r));
 $('run').onclick=()=>runAnalysis(false);
 async function runAnalysis(confirmed){
@@ -34179,7 +34772,7 @@ async function runAnalysis(confirmed){
     if(myJob!==job)return;
     const step=Model.meshStep(design,reference);
     const compare=reference&&(refResult?.focus||refResult?.step!==step||refResult.analysisMode!==Model.analysisMode||refResult.mapped!==shapedAnalysis()||
-      refResult.requestedMethod!==$('solver').value||
+      refResult.requestedFormulation!==SolverUI.formulation()||refResult.requestedMethod!==$('solver').value||
       (refResult.requestedMethod==='auto'&&refResult.budgetBytes!==SolverUI.budget()));
     if(compare){
       SolverUI.part('比較元 1/2');
@@ -34188,7 +34781,19 @@ async function runAnalysis(confirmed){
       r.seconds=null;refResult=r;
     }
     SolverUI.part(compare?'現在 2/2':'');
-    const r=await calculate(design,step);if(myJob!==job)return;
+    let r=await calculate(design,step);if(myJob!==job)return;
+    // Protection for irregular geometry only detectable after meshing.
+    if(refResult&&SolverUI.formulation()==='auto'&&refResult.formulation!==r.formulation){
+      if(refResult.formulation!=='Q1'){
+        const matched=await calculate(reference,step,$('solver').value,null,'Q1');
+        if(myJob!==job)return;
+        refResult=matched;
+      }
+      if(r.formulation!=='Q1'){
+        r=await calculate(design,step,$('solver').value,null,'Q1');
+        if(myJob!==job)return;
+      }
+    }
     SolverUI.update({stage:'display'});
     result=r;displayResults();render();
     await nextFrame();await nextFrame();if(myJob!==job)return;
