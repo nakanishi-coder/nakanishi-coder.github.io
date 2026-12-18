@@ -321,7 +321,7 @@ function section(title){sections.push(title)}
 function guide(id,title,keys,reply,steps,related){
   guides.push({id,title,keys:keys.split(' '),reply,steps,related:related.split(' '),section:sections.at(-1)});
 }
-const add=['start addMember','「部品を追加」を押す','「設計」を開きます。右の「部品一覧」にある青いボタンをタップします。縦画面では作業台の下にあります。底板から始めるときは、中央の「自由に設計する」でも開けます。「操作を練習する」では本立てを作る手順を画面で案内します。底板を作った後も「使い方」から案内を始められます。'];
+const add=['start addMember','「部品を追加」を押す','「設計」を開きます。右の「部品一覧」にある青いボタンをタップします。縦画面では作業台の下にあります。底板から始めるときは、中央の「自由に設計する」でも開けます。「操作を練習する」で寸法変更・複製・回転・輪郭・本立ての中から選びます。板を置いた後は部品一覧で板を選び、「使い方」→「操作を練習する」で始めます。練習した変更は作品に残ります。'];
 const makeBoard=['add board memberCreate','板材をそのまま追加する','「板材」を選び、長さ 240、幅 120、厚さ 12 mm、方向は横 X のまま「作業台に追加」を押します。'];
 const sketch=['board part quick-outline','「輪郭を描く」を開く','部品一覧で板の名前を選び、作業台の左の「輪郭を描く」をタップ。右の「加工後の形」で立体を確かめます。点の X や Y をタップすれば、右端・上端からの距離も入力できます。「形の拘束・加工」の「適用前に動きを見る」で紫の線を確認してから反映できます。'];
 const circle=['sketch circle c1','「円」を選び、中心をタップ','上の「円」を押し、薄い木の色の中で穴の中心にしたい所を1回タップします。図の例は左寄りです。'];
@@ -799,7 +799,7 @@ if(embedded){
     else if(byId.has(id)&&current?.id!==id)openGuide(id);
   }
   const walk=document.createElement('button');
-  walk.id='walkStart';walk.textContent='本立てを作ってみよう　画面で案内';
+  walk.id='walkStart';walk.textContent='操作を練習する';
   walk.onclick=()=>embedded.dispatchEvent(new Event('walk-start'));
   document.querySelector('.ask').append(walk);
   context();window.addEventListener('help-context',context);
