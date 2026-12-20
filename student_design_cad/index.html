@@ -26558,9 +26558,40 @@ const Carving=(()=>{
   function facets(b){
     return CutSolid.pieces(b).flatMap(s=>s.faces);
   }
+  // The move overlay belongs on the visible wood, including after a cut
+  // that removes the original centre. Count each frontmost pixel once;
+  // the number of facets in a curved edge must not affect the result.
+  function visibleAnchor(runs,inside,ratio){
+    let area=0,sx=0,sy=0;
+    for(const [left,right,y] of runs){
+      const n=right-left+1;
+      area+=n;sx+=n*(left+right+1)/2;sy+=n*(y+.5);
+    }
+    if(!area)return null;
+    const cx=sx/area,cy=sy/area;
+    const onWood=(x,y)=>!!inside(Math.floor(x*ratio),Math.floor(y*ratio));
+    if(inside(Math.floor(cx),Math.floor(cy)))return {center:[cx/ratio,cy/ratio],onWood};
+    // A hole, concavity or another board may cover the centroid. Look for
+    // nearby wood with room for the centre dot, even on a narrow strip.
+    // Reserve room for the larger end-on axis label, where possible.
+    for(const margin of [24,10,4,0]){
+      const pad=Math.ceil(margin*ratio);
+      let best=Infinity,center;
+      for(const [left,right,y] of runs){
+        if(right-left<2*pad)continue;
+        const x=Math.max(left+pad,Math.min(right-pad,Math.floor(cx)));
+        const d=(x+.5-cx)**2+(y+.5-cy)**2;
+        if(d>=best)continue;
+        if(pad&&(!inside(x,y-pad)||!inside(x,y+pad)||
+          !inside(x-pad,y-pad)||!inside(x-pad,y+pad)||!inside(x+pad,y-pad)||!inside(x+pad,y+pad)))continue;
+        best=d;center=[(x+.5)/ratio,(y+.5)/ratio];
+      }
+      if(center)return {center,onWood};
+    }
+  }
   // A pixel depth test preserves the view through a hole, including
   // surfaces of a different board behind it. Projection is orthographic.
-  function draw(ctx,parts,normal,point,{hidden,selection,issue,selected,axes,hits,resize,plain,colors,colorsOnly=false,trace=false,section=null,faceColor,wood=false}={}){
+  function draw(ctx,parts,normal,point,{hidden,selection,issue,selected,axes,hits,resize,plain,colors,colorsOnly=false,trace=false,section=null,faceColor,wood=false,moveAxes}={}){
     const W=ctx.canvas.width,H=ctx.canvas.height,ratio=ctx.getTransform().a;
     let buf=buffers.get(ctx);
     if(!buf||buf.W!==W||buf.H!==H){
@@ -26669,12 +26700,23 @@ const Carving=(()=>{
     function paintWood(){
       buf.img??=ctx.createImageData(W,H);
       const pixels=buf.img.data,thick=ratio>=1.5;
+      // Reuse the depth-tested paint pass instead of reading the canvas
+      // or scanning the whole device pixel buffer a second time.
+      const target=moveAxes&&selected?parts.findIndex(b=>b.id===selected):-1;
+      const runs=[];
+      let last=-2;
       pixels.fill(0);
       for(let y=0;y<H;y++)for(let i=y*W,end=i+W;i<end;i++){
         const t=tags[i];if(!t)continue;
         const edge=i===end-W||i+1===end||boundary(i-1,i,'dx')||boundary(i-W,i,'dy')||
           !tags[i+1]||!tags[i+W]||thick&&(boundary(i,i+1,'dx')||boundary(i,i+W,'dy'));
         const material=palette[t],j=i*4;
+        if(material.part===target){
+          const x=i-y*W;
+          if(last+1!==i||x===0)runs.push([x,x,y]);
+          else runs[runs.length-1][1]=x;
+          last=i;
+        }
         if(!edge&&material.grain){
           WoodFinish.pixel(material.grain,i-y*W,y,pixels,j);
         }else{
@@ -26682,6 +26724,10 @@ const Carving=(()=>{
           pixels[j]=rgb[0];pixels[j+1]=rgb[1];pixels[j+2]=rgb[2];
         }
         pixels[j+3]=255;
+      }
+      if(target>=0){
+        const inside=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&palette[tags[y*W+x]]?.part===target;
+        moveAxes.anchor=visibleAnchor(runs,inside,ratio);
       }
     }
   }
@@ -32007,8 +32053,14 @@ const View = (() => {
     if(opts.dimensions && board && focus)resize.line=dimensionLine(ctx,board,point,scale,focus.k,resize.finished||!focus.outline&&CutSolid.outlined(board));
     if(opts.moveAxes && (board||opts.moveAxes.align!=null)){
       // With no alignment base, leave a reference in the work area.
-      const center=board?point(CutSolid.center(board)):[width/2,height/2];
-      Object.assign(opts.moveAxes,{center,axes,scale,width,height,parts:m.parts});
+      const base=board?point(CutSolid.center(board)):[width/2,height/2];
+      let center=opts.moveAxes.anchor?.center??base;
+      if(board?.miter&&!machined){
+        // The vector renderer draws convex mitres without a pixel buffer.
+        const pts=Solid.hull(Solid.shape(board).points.map(point)).map(([x,y])=>[x,y,0]);
+        if(pts.length>=3)center=CutFeatures.centroid([{pts}]).slice(0,2);
+      }
+      Object.assign(opts.moveAxes,{base,center,axes,scale,width,height,parts:m.parts});
     }
     if(board && focus&&!resize.numeric)resize.handle(ctx,board,point,axes,scale,hits,width,height,opts.moveAxes);
     if(opts.practiceGoal)BoardPractice.goal(ctx,point,opts.practiceGoal);
@@ -37535,6 +37587,12 @@ const MoveAxes=(()=>{
     }
     candidates.push([w/2,h/2]);
     candidates.sort((a,b)=>Math.hypot(a[0]-cx,a[1]-cy)-Math.hypot(b[0]-cx,b[1]-cy));
+    // Prefer a second point on the same piece before moving the controls
+    // off the wood to avoid a screen edge or another control.
+    if(frame.anchor){
+      const onPart=p=>Number(frame.anchor.onWood(...p));
+      candidates.sort((a,b)=>onPart(b)-onPart(a));
+    }
     for(const [x,y] of candidates){
       const fit=place(x,y,taken);
       if(fit)return fit;
@@ -37566,16 +37624,23 @@ const MoveAxes=(()=>{
     const root=$('moveAxes'),caption=$('nowLabel');
     root.hidden=!frame?.center;
     if(root.hidden){caption.classList.remove('snapBelow');return;}
-    const [x,y]=frame.center;
+    let [x,y]=frame.center;
     const aligning=frame.align!=null;
+    const dragging=edit?.arrow||frame.dragging;
+    // Keep the initial grip relative to the moving part while the visible
+    // area changes, for example when passing behind a different board.
+    if(dragging&&layout&&frame.base){
+      x=frame.base[0]+layout.anchorX;y=frame.base[1]+layout.anchorY;
+    }
     const local=MoveBasis.active()&&MoveBasis.reference();
     if(!aligning&&(x<0||x>frame.width||y<0||y>frame.height)){root.hidden=true;return;}
     if(aligning)root.dataset.align=String(frame.align);
     else delete root.dataset.align;
     // Reference arrows never take a tap away from the model.
     root.inert=!!frame.reference;
-    if((!edit?.arrow&&!frame.dragging)||!layout){
+    if(!dragging||!layout){
       layout=locate(frame,resize,hits,corner());
+      layout.anchorX=x-frame.base[0];layout.anchorY=y-frame.base[1];
     }
     const {offsets:positions,x:shiftX,y:shiftY}=layout;
     const cx=x+shiftX,cy=y+shiftY;
