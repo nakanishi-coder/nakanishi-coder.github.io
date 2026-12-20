@@ -6568,7 +6568,16 @@ const Model = (() => {
   const loads=m=>[m.load,...m.extraLoads??[]];
   // Match the drilled rim used to select a disconnected segment. Changing
   // the force, or choosing the other side, can reuse the same stiffness.
-  const splitParts=m=>[...new Set([...loads(m),...supports(m)].filter(l=>l?.lineAt!=null||l?.cutEdge?.startsWith('arc:')).map(l=>l.part))].sort();
+  function splitParts(m){
+    const split=new Set([...loads(m),...supports(m)].filter(l=>l?.lineAt!=null||l?.cutEdge?.startsWith('arc:')).map(l=>l.part));
+    // Intersecting bore walls are polygonal contact surfaces. Keep the CAD
+    // integration mesh for a joined board, independent of the other part's mesh.
+    for(const b of m.parts){
+      const holes=b.operations?.filter(o=>!o.disabled&&o.kind==='hole');
+      if(holes?.length===2&&holes[0].axis!==holes[1].axis&&m.joints?.some(j=>j.a===b.id||j.b===b.id))split.add(b.id);
+    }
+    return [...split].sort();
+  }
   const supports=m=>[m.support,...m.extraSupports??[]];
   const hinged=s=>s.kind==='pin'||s.kind==='roller';
   // Older projects stored the support type only. Pins and rollers used a line.
@@ -7214,14 +7223,14 @@ const Solid=(()=>{
     return result;
   }
   // Only a positive-area patch on two opposing planar faces is a joint.
-  function joint(a,b){
+  function joint(a,b,minArea=eps){
     for(const f of a.faces)for(const g of b.faces){
       if(f.wall||g.wall||dot(f.n,g.n)>-1+1e-10||g.pts.some(p=>Math.abs(dot(f.n,sub(p,f.o)))>eps))continue;
       let poly=g.pts;
       for(let j=0;j<f.pts.length && poly.length>=3;j++)poly=clip(poly,f.tangents[j],f.pts[j]);
       if(poly.length<3)continue;
       const area=norm(poly.map((p,i)=>cross(sub(p,f.o),sub(poly[(i+1)%poly.length],f.o))).reduce(add))*.5;
-      if(area<eps)continue;
+      if(area<minArea)continue;
       const axis=f.n.map(Math.abs).indexOf(Math.max(...f.n.map(Math.abs)));
       return {...limits(poly),axis,area,center:mean(poly),poly,normal:f.n,faces:[f.id,g.id]};
     }
@@ -7781,9 +7790,13 @@ const CutVolume=(()=>{
   }
   const far=(a,b)=>a.lo.some((v,i)=>v>b.hi[i]+eps||a.hi[i]<b.lo[i]-eps);
   function connected(cells){
+    // A Boolean split at intersecting bore walls may produce a tetrahedron
+    // smaller than 0.001 mm. Scale the area tolerance by the shorter piece's
+    // span only for internal adjacency. Part-to-part contact keeps its limit.
+    const span=c=>Math.min(1,Math.max(eps,...c.hi.map((x,k)=>x-c.lo[k])));
     const seen=new Set([cells[0]]);
     for(const a of seen){
-      for(const b of cells)if(!seen.has(b)&&!far(a,b)&&Solid.joint(a,b))seen.add(b);
+      for(const b of cells)if(!seen.has(b)&&!far(a,b)&&Solid.joint(a,b,eps*Math.min(span(a),span(b))))seen.add(b);
       if(seen.size===cells.length)return;
     }
     throw Error('加工で部材が分かれます。木がつながるように位置や深さを変えてください。');
@@ -8352,6 +8365,7 @@ const CutDomain=(()=>{
 "use strict";
 // A fitted disk and a ring of hex elements meet the Cartesian mesh on
 // the same square boundary. A blind bore keeps the disk below its floor.
+const hexSides=[[0,4,7,3],[1,2,6,5],[0,1,5,4],[3,7,6,2],[0,3,2,1],[4,5,6,7]];
 const CutMesh=(()=>{
   const cache=new WeakMap(),near=(a,b)=>Math.abs(a-b)<1e-7;
   const trimmed=b=>Fabrication.complex(b)||Fabrication.active(b).some(o=>['fillet','outline','bevel'].includes(o.kind));
@@ -8474,9 +8488,15 @@ const CutMesh=(()=>{
     cache.set(b,{cuts,key,layout});return layout;
   }
   function mesh(b,step,rests,pt,corners,splitParts=[],grade=false){
-    const {world,taper,axes,size,Z,quads,present}=layout(b,step,rests,splitParts,grade);
+    const data=layout(b,step,rests,splitParts,grade);
+    const {solid}=data;
+    if(solid){
+      const base=pt.length;
+      for(const p of solid.pts)pt.push(Solid.world(b,p));
+      return solid.cells.map(c=>({n:c.n.map(i=>i+base),sides:c.sides.slice(),exposed:c.exposed.slice()}));
+    }
+    const {world,taper,axes,size,Z,quads,present}=data;
     const map=new Map(),cells=[],local=new Map(),shared=new Map();
-    const sides=[[0,4,7,3],[1,2,6,5],[0,1,5,4],[3,7,6,2],[0,3,2,1],[4,5,6,7]];
     function node(p,z){
       const key=[...p,z].map(v=>Math.round(v*1e8)).join(',');
       if(!map.has(key)){
@@ -8497,7 +8517,7 @@ const CutMesh=(()=>{
         grid[axes[1]]=q.anchor?.[1]??q.p.reduce((v,p)=>v+p[1]/4,0);
         grid[axes[2]]=(Z[k]+Z[k+1])/2;grid[3]=q.anchor?.[2]??-1;
       }
-      for(const [f,face] of sides.entries()){
+      for(const [f,face] of hexSides.entries()){
         const ids=face.map(i=>n[i]),key=ids.slice().sort((a,b)=>a-b).join(',');
         if(shared.has(key)){
           // The full cell may form a groove floor where the neighbour is cut.
@@ -8516,7 +8536,7 @@ const CutMesh=(()=>{
     }
     if(world&&cells.length){
       const around=new Map(),adj=cells.map(()=>[]);
-      for(const [i,c] of cells.entries())for(const side of sides){
+      for(const [i,c] of cells.entries())for(const side of hexSides){
         const key=side.map(j=>c.n[j]).sort((a,b)=>a-b).join(',');
         if(around.has(key)){const other=around.get(key);adj[i].push(other);adj[other].push(i);}
         else around.set(key,i);
@@ -8678,10 +8698,258 @@ const ContourHex=(()=>{
       if(!(score(n)>before+1e-6))for(const p of n.refs){p[0]=old[0];p[1]=old[1];}
     }
   }
+  // A common planar subdivision for all depth intervals. Insert intersections
+  // before triangulation, including coincident portions of two straight edges.
+  // Adjacent regions keep the same midpoints when converted to quadrilaterals.
+  function partition(paths,pitch,region,extra=[]){
+    const segments=[],pts=[],nodes=new Map(),constraints=new Map();
+    function index(p){
+      const key=p.map(x=>Math.round(x*1e8)).join(',');
+      if(!nodes.has(key))nodes.set(key,pts.push(p)-1);
+      return nodes.get(key);
+    }
+    const segment=(a,z)=>segments.push({a,z,d:distance(a,z),t:[0,1]});
+    for(const p of paths)for(let i=0;i<p.length;i++)segment(p[i],next(p,i));
+    if(segments.length>600||segments.some(s=>s.d<eps))return null;
+    for(const [i,s] of segments.entries())for(let j=0;j<i;j++){
+      const t=segments[j],u=det(s.a,s.z,t.a),v=det(s.a,s.z,t.z);
+      if(Math.abs(u-v)>eps){
+        const a=u/(u-v),b=det(t.a,t.z,s.a)/(v-u);
+        if(a>=-eps&&a<=1+eps&&b>=-eps&&b<=1+eps){
+          t.t.push(Math.max(0,Math.min(1,a)));s.t.push(Math.max(0,Math.min(1,b)));
+        }
+      }else if(Math.abs(u)<eps){
+        for(const [a,b] of [[s,t],[t,s]])for(const p of [b.a,b.z])
+          if(separation(p,a.a,a.z)<eps)a.t.push(distance(p,a.a)/a.d);
+      }
+    }
+    for(const {a,z,d,t} of segments){
+      let last=0;
+      for(const u of t.sort((a,b)=>a-b)){
+        if((u-last)*d<eps)continue;
+        const n=Math.ceil((u-last)*d/pitch-1e-8);
+        if(n>1200)return null;
+        let i=index(mix(a,z,last));
+        for(let k=1;k<=n;k++){
+          const j=index(mix(a,z,last+(u-last)*k/n));
+          if(i!==j)constraints.set(edge(i,j),[i,j]);
+          i=j;
+        }
+        last=u;
+      }
+    }
+    let fixed=[...constraints.values()];
+    if(fixed.length>1800)return null;
+    // Avoid a large jump from a short arc to the surrounding plate.
+    const sites=[],[L,W]=paths[0][2];
+    if(Math.ceil(L/pitch)*Math.ceil(W/pitch)>5500)return null;
+    function insert(p,d){
+      if(sites.length+pts.length>2200||p[0]<=0||p[0]>=L||p[1]<=0||p[1]>=W||!region(p))return;
+      if(fixed.some(([a,b])=>separation(p,pts[a],pts[b])<d))return;
+      if(sites.every(q=>distance(p,q)>d))sites.push(p);
+    }
+    for(const [a,b] of fixed){
+      const p=pts[a],q=pts[b],len=distance(p,q),[x,y]=mix(p,q);
+      let offset=0;
+      for(let d=len;d<Math.max(.25*pitch,Math.min(2*len,.75*pitch))&&d>eps;d*=1.8){
+        offset+=d;
+        for(const f of [offset/len,-offset/len])insert([x-f*(q[1]-p[1]),y+f*(q[0]-p[0])],.84*d);
+      }
+    }
+    const nx=Math.ceil(L/pitch),ny=Math.ceil(W/pitch);
+    for(let i=1;i<nx;i++)for(let j=1;j<ny;j++)insert([L*i/nx,W*j/ny],.46*pitch);
+    for(const [p,d] of extra)insert(p,d);
+    for(const p of sites)index(p);
+    for(let attempt=0;attempt<6;attempt++){
+      if(pts.length>2200)return null;
+      const triangles=triangulate(pts),edges=new Set();
+      for(const t of triangles)for(let i=0;i<3;i++)edges.add(edge(t[i],next(t,i)));
+      const before=fixed.length;
+      fixed=fixed.flatMap(([i,j])=>{
+        if(edges.has(edge(i,j)))return [[i,j]];
+        const k=index(mix(pts[i],pts[j]));
+        return [[i,k],[k,j]];
+      });
+      if(fixed.length!==before)continue;
+      const groups=new Map();
+      for(const t of triangles){
+        const key=region(center(t.map(i=>pts[i])));
+        if(!key)continue;
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push(t);
+      }
+      const out=[];
+      for(const [key,list] of groups){
+        const cells=[];
+        quadrangulate(list,pts,p=>cells.push(p));
+        smooth(cells);
+        for(const p of cells)out.push({p,key});
+      }
+      return out;
+    }
+    return null;
+  }
+  function orient(q,L,W){
+    let shift;
+    for(let i=0;i<4;i++){
+      const a=q[i],z=next(q,i);
+      const f=Math.abs(a[1])+Math.abs(z[1])<eps?0:Math.abs(a[0]-L)+Math.abs(z[0]-L)<eps?1:
+        Math.abs(a[1]-W)+Math.abs(z[1]-W)<eps?2:Math.abs(a[0])+Math.abs(z[0])<eps?3:-1;
+      if(f<0)continue;
+      const s=(i+4-f)%4;
+      if(shift!=null&&shift!==s)return null;
+      shift=s;
+    }
+    return shift?q.slice(shift).concat(q.slice(0,shift)):q;
+  }
+  function cadVolume(b){
+    let volume=0;
+    for(const c of CutSolid.pieces(b)){
+      const o=Solid.mean(c.points);
+      for(const f of c.faces)for(let i=2;i<f.pts.length;i++)
+        volume+=Math.abs(Solid.dot(Solid.cross(Solid.sub(f.pts[i-1],f.o),Solid.sub(f.pts[i],f.o)),Solid.sub(o,f.o)))/6;
+    }
+    return volume;
+  }
+  const rectangle=(L,W)=>[[0,0],[L,0],[L,W],[0,W]];
+  function layered(b,cuts,step){
+    const {order:axes,size}=cuts[0].frame,[L,W,T]=size;
+    const planes=[...new Set([0,T,...cuts.flatMap(c=>[c.low,c.high])])].sort((a,b)=>a-b);
+    const heights=[0];
+    if(T/step>Model.cellLimit)return null;
+    for(const top of planes.slice(1)){
+      const start=heights.at(-1),n=Math.max(2,Math.ceil((top-start)/Math.min(step,T/4)-1e-8));
+      for(let i=1;i<=n;i++)heights.push(start+(top-start)*i/n);
+    }
+    const Z=Model.refineLines(b,axes[2],heights,p=>p[axes[2]]);
+    const region=p=>{
+      let low=0,high=T;
+      for(const c of cuts)if(Fabrication.inside(c.poly,...p)!==!!c.op.keep){
+        if(c.low===0)low=Math.max(low,c.high);
+        else high=Math.min(high,c.low);
+      }
+      return high-low>eps?[low,high].join(','):null;
+    };
+    const pitch=Math.min(1.7*step,Math.max(step,Math.min(L,W)/6)),extra=[];
+    for(const [i,pass] of Model.targets(b).entries())for(const {local} of pass.slice(0,100)){
+      const d=step/(1+i*.6);
+      for(const x of [-1,0,1])for(const y of [-1,0,1])
+        extra.push([[local[axes[0]]+x*d,local[axes[1]]+y*d],d*.72]);
+    }
+    const cells=partition([rectangle(L,W),...cuts.map(c=>c.poly)],pitch,region,extra);
+    if(!cells)return null;
+    let volume=0,aspect=1,scaled=1,count=0;
+    const quads=[],present=(q,k)=>Z[k]>=q.low-eps&&Z[k+1]<=q.high+eps;
+    for(const {p,key} of cells){
+      const [low,high]=key.split(',').map(Number),q=orient(p,L,W);
+      if(!q)return null;
+      const h=q.map((v,i)=>distance(v,next(q,i))),column={p:q,low,high};
+      for(let i=0;i<4;i++)scaled=Math.min(scaled,det(q[i],next(q,i),next(q,i+1))/(h[i]*next(h,i)));
+      for(let k=0;k<Z.length-1;k++)if(present(column,k)){
+        const d=Z[k+1]-Z[k];
+        aspect=Math.max(aspect,Math.max(d,...h)/Math.min(d,...h));count++;
+      }
+      volume+=area(q)*(high-low);quads.push(column);
+    }
+    const expected=cadVolume(b);
+    if(!count||count>Model.cellLimit||!(scaled>.15&&aspect<32&&Math.abs(volume-expected)<expected*1e-7))return null;
+    return {axes,size,quads,Z,rims:new Map(),count,present,world:p=>Fabrication.point(b,...p,axes),
+      info:{fitted:true,layered:true,expected,partial:0,minFraction:1,aspect,scaled,levels:planes.length-1,layers:Z.length-1}};
+  }
+  // Local X is common to the two bore sections. Extrude the wings along
+  // Y (main bore), and the annulus of the smaller Z bore in both directions
+  // starting on the main cylinder. The intersection itself is a shared ring.
+  function crossed(b,cuts,step){
+    if(cuts.length!==2||cuts.some(c=>c.op.kind!=='hole'))return null;
+    const [main,side]=cuts.slice().sort((a,b)=>b.op.r-a.op.r);
+    const R=main.op.r,r=side.op.r,Y=main.frame.order[2],Z=side.frame.order[2],X=3-Y-Z;
+    const axes=[X,Y,Z],size=axes.map(k=>b.size[k]),[L,T,D]=size;
+    const at=(c,k)=>[c.op.x,c.op.y][c.frame.order.indexOf(k)];
+    const x0=at(main,X),y0=at(side,Y),z0=at(main,Z);
+    if(Math.abs(x0-at(side,X))>eps||r>=.65*R)return null;
+    const n=step>11?8:(step>=5||Model.cellLimit<=10000)?12:step>=3?16:20;
+    const passes=Model.targets(b).length;
+    const nr=n/4+passes,w=R/Math.SQRT2;
+    const nx=Math.max(n/2,Math.floor(Math.max(x0-w,L-x0-w)/step))+passes;
+    const nz=Math.max(n/4+2,Math.ceil(Math.max(z0-w,D-z0-w)/step))+passes;
+    const count=2*nx*n*(2*nz+n)+8*n*nr*nz;
+    if(count>Model.cellLimit)return null;
+    const blend=(a,b,t)=>a+(b-a)*t;
+    const line=i=>R*Math.sin((2*i/n-1)*Math.PI/4);
+    const height=j=>T*j/n-y0,root=x=>Math.sqrt(R*R-x*x);
+    // Grade towards the intersection, where the stresses change fastest.
+    const wing=(s,x,i)=>s*blend(x,s>0?L-x0:x0,(i/nx)**1.65);
+    const end=(s,z,k)=>s*blend(z,s>0?D-z0:z0,(k/nz)**1.75);
+    const bits=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
+    const pts=[],cells=[],keys=new Map(),origin=[x0,y0,z0];
+    let scaled=1,aspect=1;
+    function node(v){
+      const p=b.size.map((_,k)=>{const j=axes.indexOf(k);return origin[j]+v[j];});
+      const key=p.map(x=>Math.round(x*1e8)).join(',');
+      if(!keys.has(key))keys.set(key,pts.push(p)-1);
+      return keys.get(key);
+    }
+    function element(xyz){
+      const ids=bits.map(c=>node(xyz(c[X],c[Y],c[Z])));
+      // Each block is a bilinear quad swept along a straight axis with
+      // positive interpolated length. Check both ends of every corner line.
+      for(let i=0;i<8;i++){
+        const vectors=[1,3,4].map((mask,j)=>bits[i][j]?Solid.sub(pts[ids[i]],pts[ids[i^mask]]):Solid.sub(pts[ids[i^mask]],pts[ids[i]]));
+        const h=vectors.map(v=>Math.hypot(...v));
+        scaled=Math.min(scaled,Solid.dot(vectors[0],Solid.cross(vectors[1],vectors[2]))/(h[0]*h[1]*h[2]));
+        aspect=Math.max(aspect,Math.max(...h)/Math.min(...h));
+      }
+      cells.push({n:ids,sides:[],exposed:[]});
+    }
+    for(const sx of [-1,1])for(let i=0;i<nx;i++)for(let j=0;j<n;j++){
+      for(const sz of [-1,1])for(let k=0;k<nz;k++)element((a,b,c)=>[
+        wing(sx,w,i+(sx>0?a:1-a)),height(j+b),end(sz,w,k+(sz>0?c:1-c))]);
+      for(let k=0;k<n;k++)element((a,b,c)=>{
+        const z=line(k+c);
+        return [wing(sx,root(z),i+(sx>0?a:1-a)),height(j+b),z];
+      });
+    }
+    function spoke(i,t){
+      const j=i%(4*n),s=Math.floor(j/n),u=j%n,theta=j*Math.PI/(2*n)-3*Math.PI/4;
+      const p=[[line(u),height(0)],[w,height(u)],[line(n-u),height(n)],[-w,height(n-u)]][s];
+      return [blend(r*Math.cos(theta),p[0],t),blend(r*Math.sin(theta),p[1],t)];
+    }
+    for(let i=0;i<4*n;i++)for(let j=0;j<nr;j++){
+      const lo=j/nr,hi=(j+1)/nr,s=Math.floor(i/n);
+      const q=[spoke(i,hi),spoke(i+1,hi),spoke(i+1,lo),spoke(i,lo)];
+      for(const sign of [-1,1])for(let k=0;k<nz;k++)element((a,b,c)=>{
+        const [x,y]=q[((b?3-a:a)+4-s)%4];
+        return [x,y,end(sign,root(x),k+(sign>0?c:1-c))];
+      });
+    }
+    if(!(scaled>.15&&aspect<32))return null;
+    const shared=new Map();
+    for(const cell of cells)for(const [f,face] of hexSides.entries()){
+      const ids=face.map(j=>cell.n[j]),key=ids.slice().sort((a,b)=>a-b).join(',');
+      if(!shared.delete(key))shared.set(key,{cell,f,ids});
+    }
+    // Integrate the closed skin by the divergence theorem. For a bilinear
+    // face, averaging its two diagonal triangulations integrates p·n exactly.
+    let volume=0;
+    for(const {cell,f,ids} of shared.values()){
+      const p=ids.map(i=>pts[i]);
+      for(let i=0;i<4;i++)volume+=Solid.dot(p[i],Solid.cross(next(p,i),next(p,i+1)))/12;
+      if(p.every(v=>Math.abs(v[f>>1]-(f%2?b.size[f>>1]:0))<eps))cell.sides.push(f);
+      else if(!p.every(v=>Math.abs(Math.hypot(v[X]-x0,v[Z]-z0)-R)<eps)&&
+              !p.every(v=>Math.abs(Math.hypot(v[X]-x0,v[Y]-y0)-r)<eps))return null;
+      cell.exposed.push(f);
+    }
+    const expected=cadVolume(b);
+    if(!(Math.abs(volume-expected)<expected*.001))return null;
+    return {axes,size,rims:new Map(),count,solid:{pts,cells},
+      info:{fitted:true,crossed:true,expected,partial:0,minFraction:1,aspect,scaled,divisions:4*n,layers:n}};
+  }
   function layout(b,cuts,step,rests){
     if(!cuts.length||b.miter||Model.round(b)||rests.some(s=>s.part===b.id&&Model.supportScope(s)!=='area'))return null;
     const {order:axes,size}=cuts[0].frame,[L,W,T]=size;
-    if(cuts.some(c=>c.plane||c.frame.order[2]!==axes[2]||Math.abs(c.depth-T)>eps))return null;
+    if(cuts.some(c=>c.plane))return null;
+    if(cuts.some(c=>c.frame.order[2]!==axes[2]))return crossed(b,cuts,step);
+    if(cuts.some(c=>Math.abs(c.depth-T)>eps))return layered(b,cuts,step);
     const shape=footprint(b,cuts);if(!shape)return null;
     const {paths,expected}=shape;
     const marks=Model.targets(b).map(pass=>pass.filter(t=>t.axis!==axes[2]).map(t=>axes.slice(0,2).map(k=>t.local[k])));
@@ -8697,19 +8965,12 @@ const ContourHex=(()=>{
     function add(q){
       // Rotate corner numbering so the solver's face ids still correspond
       // to the +/- blank axes on supports, joins and loaded faces.
-      let shift;
+      q=orient(q,L,W);
+      if(!q){valid=false;return;}
       for(let i=0;i<4;i++){
-        const a=q[i],z=next(q,i),d=distance(a,z),c=next(q,i+1);
-        scaled=Math.min(scaled,det(a,z,c)/(d*distance(z,c)));
-        const f=Math.abs(a[1])+Math.abs(z[1])<eps?0:Math.abs(a[0]-L)+Math.abs(z[0]-L)<eps?1:
-          Math.abs(a[1]-W)+Math.abs(z[1]-W)<eps?2:Math.abs(a[0])+Math.abs(z[0])<eps?3:-1;
-        if(f>=0){
-          const s=(i+4-f)%4;
-          if(shift!=null&&shift!==s)valid=false;
-          shift=s;
-        }
+        const a=q[i],z=next(q,i),c=next(q,i+1);
+        scaled=Math.min(scaled,det(a,z,c)/(distance(a,z)*distance(z,c)));
       }
-      if(shift)q=q.slice(shift).concat(q.slice(0,shift));
       const h=q.map((p,i)=>distance(p,next(q,i)));
       aspect=Math.max(aspect,Math.max(thick,...h)/Math.min(thin,...h));
       volume+=area(q)*T;quads.push({p:q});
@@ -19754,7 +20015,16 @@ const Model = (() => {
   const loads=m=>[m.load,...m.extraLoads??[]];
   // Match the drilled rim used to select a disconnected segment. Changing
   // the force, or choosing the other side, can reuse the same stiffness.
-  const splitParts=m=>[...new Set([...loads(m),...supports(m)].filter(l=>l?.lineAt!=null||l?.cutEdge?.startsWith('arc:')).map(l=>l.part))].sort();
+  function splitParts(m){
+    const split=new Set([...loads(m),...supports(m)].filter(l=>l?.lineAt!=null||l?.cutEdge?.startsWith('arc:')).map(l=>l.part));
+    // Intersecting bore walls are polygonal contact surfaces. Keep the CAD
+    // integration mesh for a joined board, independent of the other part's mesh.
+    for(const b of m.parts){
+      const holes=b.operations?.filter(o=>!o.disabled&&o.kind==='hole');
+      if(holes?.length===2&&holes[0].axis!==holes[1].axis&&m.joints?.some(j=>j.a===b.id||j.b===b.id))split.add(b.id);
+    }
+    return [...split].sort();
+  }
   const supports=m=>[m.support,...m.extraSupports??[]];
   const hinged=s=>s.kind==='pin'||s.kind==='roller';
   // Older projects stored the support type only. Pins and rollers used a line.
@@ -20400,14 +20670,14 @@ const Solid=(()=>{
     return result;
   }
   // Only a positive-area patch on two opposing planar faces is a joint.
-  function joint(a,b){
+  function joint(a,b,minArea=eps){
     for(const f of a.faces)for(const g of b.faces){
       if(f.wall||g.wall||dot(f.n,g.n)>-1+1e-10||g.pts.some(p=>Math.abs(dot(f.n,sub(p,f.o)))>eps))continue;
       let poly=g.pts;
       for(let j=0;j<f.pts.length && poly.length>=3;j++)poly=clip(poly,f.tangents[j],f.pts[j]);
       if(poly.length<3)continue;
       const area=norm(poly.map((p,i)=>cross(sub(p,f.o),sub(poly[(i+1)%poly.length],f.o))).reduce(add))*.5;
-      if(area<eps)continue;
+      if(area<minArea)continue;
       const axis=f.n.map(Math.abs).indexOf(Math.max(...f.n.map(Math.abs)));
       return {...limits(poly),axis,area,center:mean(poly),poly,normal:f.n,faces:[f.id,g.id]};
     }
@@ -20967,9 +21237,13 @@ const CutVolume=(()=>{
   }
   const far=(a,b)=>a.lo.some((v,i)=>v>b.hi[i]+eps||a.hi[i]<b.lo[i]-eps);
   function connected(cells){
+    // A Boolean split at intersecting bore walls may produce a tetrahedron
+    // smaller than 0.001 mm. Scale the area tolerance by the shorter piece's
+    // span only for internal adjacency. Part-to-part contact keeps its limit.
+    const span=c=>Math.min(1,Math.max(eps,...c.hi.map((x,k)=>x-c.lo[k])));
     const seen=new Set([cells[0]]);
     for(const a of seen){
-      for(const b of cells)if(!seen.has(b)&&!far(a,b)&&Solid.joint(a,b))seen.add(b);
+      for(const b of cells)if(!seen.has(b)&&!far(a,b)&&Solid.joint(a,b,eps*Math.min(span(a),span(b))))seen.add(b);
       if(seen.size===cells.length)return;
     }
     throw Error('加工で部材が分かれます。木がつながるように位置や深さを変えてください。');
@@ -21538,6 +21812,7 @@ const CutDomain=(()=>{
 "use strict";
 // A fitted disk and a ring of hex elements meet the Cartesian mesh on
 // the same square boundary. A blind bore keeps the disk below its floor.
+const hexSides=[[0,4,7,3],[1,2,6,5],[0,1,5,4],[3,7,6,2],[0,3,2,1],[4,5,6,7]];
 const CutMesh=(()=>{
   const cache=new WeakMap(),near=(a,b)=>Math.abs(a-b)<1e-7;
   const trimmed=b=>Fabrication.complex(b)||Fabrication.active(b).some(o=>['fillet','outline','bevel'].includes(o.kind));
@@ -21660,9 +21935,15 @@ const CutMesh=(()=>{
     cache.set(b,{cuts,key,layout});return layout;
   }
   function mesh(b,step,rests,pt,corners,splitParts=[],grade=false){
-    const {world,taper,axes,size,Z,quads,present}=layout(b,step,rests,splitParts,grade);
+    const data=layout(b,step,rests,splitParts,grade);
+    const {solid}=data;
+    if(solid){
+      const base=pt.length;
+      for(const p of solid.pts)pt.push(Solid.world(b,p));
+      return solid.cells.map(c=>({n:c.n.map(i=>i+base),sides:c.sides.slice(),exposed:c.exposed.slice()}));
+    }
+    const {world,taper,axes,size,Z,quads,present}=data;
     const map=new Map(),cells=[],local=new Map(),shared=new Map();
-    const sides=[[0,4,7,3],[1,2,6,5],[0,1,5,4],[3,7,6,2],[0,3,2,1],[4,5,6,7]];
     function node(p,z){
       const key=[...p,z].map(v=>Math.round(v*1e8)).join(',');
       if(!map.has(key)){
@@ -21683,7 +21964,7 @@ const CutMesh=(()=>{
         grid[axes[1]]=q.anchor?.[1]??q.p.reduce((v,p)=>v+p[1]/4,0);
         grid[axes[2]]=(Z[k]+Z[k+1])/2;grid[3]=q.anchor?.[2]??-1;
       }
-      for(const [f,face] of sides.entries()){
+      for(const [f,face] of hexSides.entries()){
         const ids=face.map(i=>n[i]),key=ids.slice().sort((a,b)=>a-b).join(',');
         if(shared.has(key)){
           // The full cell may form a groove floor where the neighbour is cut.
@@ -21702,7 +21983,7 @@ const CutMesh=(()=>{
     }
     if(world&&cells.length){
       const around=new Map(),adj=cells.map(()=>[]);
-      for(const [i,c] of cells.entries())for(const side of sides){
+      for(const [i,c] of cells.entries())for(const side of hexSides){
         const key=side.map(j=>c.n[j]).sort((a,b)=>a-b).join(',');
         if(around.has(key)){const other=around.get(key);adj[i].push(other);adj[other].push(i);}
         else around.set(key,i);
@@ -21864,10 +22145,258 @@ const ContourHex=(()=>{
       if(!(score(n)>before+1e-6))for(const p of n.refs){p[0]=old[0];p[1]=old[1];}
     }
   }
+  // A common planar subdivision for all depth intervals. Insert intersections
+  // before triangulation, including coincident portions of two straight edges.
+  // Adjacent regions keep the same midpoints when converted to quadrilaterals.
+  function partition(paths,pitch,region,extra=[]){
+    const segments=[],pts=[],nodes=new Map(),constraints=new Map();
+    function index(p){
+      const key=p.map(x=>Math.round(x*1e8)).join(',');
+      if(!nodes.has(key))nodes.set(key,pts.push(p)-1);
+      return nodes.get(key);
+    }
+    const segment=(a,z)=>segments.push({a,z,d:distance(a,z),t:[0,1]});
+    for(const p of paths)for(let i=0;i<p.length;i++)segment(p[i],next(p,i));
+    if(segments.length>600||segments.some(s=>s.d<eps))return null;
+    for(const [i,s] of segments.entries())for(let j=0;j<i;j++){
+      const t=segments[j],u=det(s.a,s.z,t.a),v=det(s.a,s.z,t.z);
+      if(Math.abs(u-v)>eps){
+        const a=u/(u-v),b=det(t.a,t.z,s.a)/(v-u);
+        if(a>=-eps&&a<=1+eps&&b>=-eps&&b<=1+eps){
+          t.t.push(Math.max(0,Math.min(1,a)));s.t.push(Math.max(0,Math.min(1,b)));
+        }
+      }else if(Math.abs(u)<eps){
+        for(const [a,b] of [[s,t],[t,s]])for(const p of [b.a,b.z])
+          if(separation(p,a.a,a.z)<eps)a.t.push(distance(p,a.a)/a.d);
+      }
+    }
+    for(const {a,z,d,t} of segments){
+      let last=0;
+      for(const u of t.sort((a,b)=>a-b)){
+        if((u-last)*d<eps)continue;
+        const n=Math.ceil((u-last)*d/pitch-1e-8);
+        if(n>1200)return null;
+        let i=index(mix(a,z,last));
+        for(let k=1;k<=n;k++){
+          const j=index(mix(a,z,last+(u-last)*k/n));
+          if(i!==j)constraints.set(edge(i,j),[i,j]);
+          i=j;
+        }
+        last=u;
+      }
+    }
+    let fixed=[...constraints.values()];
+    if(fixed.length>1800)return null;
+    // Avoid a large jump from a short arc to the surrounding plate.
+    const sites=[],[L,W]=paths[0][2];
+    if(Math.ceil(L/pitch)*Math.ceil(W/pitch)>5500)return null;
+    function insert(p,d){
+      if(sites.length+pts.length>2200||p[0]<=0||p[0]>=L||p[1]<=0||p[1]>=W||!region(p))return;
+      if(fixed.some(([a,b])=>separation(p,pts[a],pts[b])<d))return;
+      if(sites.every(q=>distance(p,q)>d))sites.push(p);
+    }
+    for(const [a,b] of fixed){
+      const p=pts[a],q=pts[b],len=distance(p,q),[x,y]=mix(p,q);
+      let offset=0;
+      for(let d=len;d<Math.max(.25*pitch,Math.min(2*len,.75*pitch))&&d>eps;d*=1.8){
+        offset+=d;
+        for(const f of [offset/len,-offset/len])insert([x-f*(q[1]-p[1]),y+f*(q[0]-p[0])],.84*d);
+      }
+    }
+    const nx=Math.ceil(L/pitch),ny=Math.ceil(W/pitch);
+    for(let i=1;i<nx;i++)for(let j=1;j<ny;j++)insert([L*i/nx,W*j/ny],.46*pitch);
+    for(const [p,d] of extra)insert(p,d);
+    for(const p of sites)index(p);
+    for(let attempt=0;attempt<6;attempt++){
+      if(pts.length>2200)return null;
+      const triangles=triangulate(pts),edges=new Set();
+      for(const t of triangles)for(let i=0;i<3;i++)edges.add(edge(t[i],next(t,i)));
+      const before=fixed.length;
+      fixed=fixed.flatMap(([i,j])=>{
+        if(edges.has(edge(i,j)))return [[i,j]];
+        const k=index(mix(pts[i],pts[j]));
+        return [[i,k],[k,j]];
+      });
+      if(fixed.length!==before)continue;
+      const groups=new Map();
+      for(const t of triangles){
+        const key=region(center(t.map(i=>pts[i])));
+        if(!key)continue;
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push(t);
+      }
+      const out=[];
+      for(const [key,list] of groups){
+        const cells=[];
+        quadrangulate(list,pts,p=>cells.push(p));
+        smooth(cells);
+        for(const p of cells)out.push({p,key});
+      }
+      return out;
+    }
+    return null;
+  }
+  function orient(q,L,W){
+    let shift;
+    for(let i=0;i<4;i++){
+      const a=q[i],z=next(q,i);
+      const f=Math.abs(a[1])+Math.abs(z[1])<eps?0:Math.abs(a[0]-L)+Math.abs(z[0]-L)<eps?1:
+        Math.abs(a[1]-W)+Math.abs(z[1]-W)<eps?2:Math.abs(a[0])+Math.abs(z[0])<eps?3:-1;
+      if(f<0)continue;
+      const s=(i+4-f)%4;
+      if(shift!=null&&shift!==s)return null;
+      shift=s;
+    }
+    return shift?q.slice(shift).concat(q.slice(0,shift)):q;
+  }
+  function cadVolume(b){
+    let volume=0;
+    for(const c of CutSolid.pieces(b)){
+      const o=Solid.mean(c.points);
+      for(const f of c.faces)for(let i=2;i<f.pts.length;i++)
+        volume+=Math.abs(Solid.dot(Solid.cross(Solid.sub(f.pts[i-1],f.o),Solid.sub(f.pts[i],f.o)),Solid.sub(o,f.o)))/6;
+    }
+    return volume;
+  }
+  const rectangle=(L,W)=>[[0,0],[L,0],[L,W],[0,W]];
+  function layered(b,cuts,step){
+    const {order:axes,size}=cuts[0].frame,[L,W,T]=size;
+    const planes=[...new Set([0,T,...cuts.flatMap(c=>[c.low,c.high])])].sort((a,b)=>a-b);
+    const heights=[0];
+    if(T/step>Model.cellLimit)return null;
+    for(const top of planes.slice(1)){
+      const start=heights.at(-1),n=Math.max(2,Math.ceil((top-start)/Math.min(step,T/4)-1e-8));
+      for(let i=1;i<=n;i++)heights.push(start+(top-start)*i/n);
+    }
+    const Z=Model.refineLines(b,axes[2],heights,p=>p[axes[2]]);
+    const region=p=>{
+      let low=0,high=T;
+      for(const c of cuts)if(Fabrication.inside(c.poly,...p)!==!!c.op.keep){
+        if(c.low===0)low=Math.max(low,c.high);
+        else high=Math.min(high,c.low);
+      }
+      return high-low>eps?[low,high].join(','):null;
+    };
+    const pitch=Math.min(1.7*step,Math.max(step,Math.min(L,W)/6)),extra=[];
+    for(const [i,pass] of Model.targets(b).entries())for(const {local} of pass.slice(0,100)){
+      const d=step/(1+i*.6);
+      for(const x of [-1,0,1])for(const y of [-1,0,1])
+        extra.push([[local[axes[0]]+x*d,local[axes[1]]+y*d],d*.72]);
+    }
+    const cells=partition([rectangle(L,W),...cuts.map(c=>c.poly)],pitch,region,extra);
+    if(!cells)return null;
+    let volume=0,aspect=1,scaled=1,count=0;
+    const quads=[],present=(q,k)=>Z[k]>=q.low-eps&&Z[k+1]<=q.high+eps;
+    for(const {p,key} of cells){
+      const [low,high]=key.split(',').map(Number),q=orient(p,L,W);
+      if(!q)return null;
+      const h=q.map((v,i)=>distance(v,next(q,i))),column={p:q,low,high};
+      for(let i=0;i<4;i++)scaled=Math.min(scaled,det(q[i],next(q,i),next(q,i+1))/(h[i]*next(h,i)));
+      for(let k=0;k<Z.length-1;k++)if(present(column,k)){
+        const d=Z[k+1]-Z[k];
+        aspect=Math.max(aspect,Math.max(d,...h)/Math.min(d,...h));count++;
+      }
+      volume+=area(q)*(high-low);quads.push(column);
+    }
+    const expected=cadVolume(b);
+    if(!count||count>Model.cellLimit||!(scaled>.15&&aspect<32&&Math.abs(volume-expected)<expected*1e-7))return null;
+    return {axes,size,quads,Z,rims:new Map(),count,present,world:p=>Fabrication.point(b,...p,axes),
+      info:{fitted:true,layered:true,expected,partial:0,minFraction:1,aspect,scaled,levels:planes.length-1,layers:Z.length-1}};
+  }
+  // Local X is common to the two bore sections. Extrude the wings along
+  // Y (main bore), and the annulus of the smaller Z bore in both directions
+  // starting on the main cylinder. The intersection itself is a shared ring.
+  function crossed(b,cuts,step){
+    if(cuts.length!==2||cuts.some(c=>c.op.kind!=='hole'))return null;
+    const [main,side]=cuts.slice().sort((a,b)=>b.op.r-a.op.r);
+    const R=main.op.r,r=side.op.r,Y=main.frame.order[2],Z=side.frame.order[2],X=3-Y-Z;
+    const axes=[X,Y,Z],size=axes.map(k=>b.size[k]),[L,T,D]=size;
+    const at=(c,k)=>[c.op.x,c.op.y][c.frame.order.indexOf(k)];
+    const x0=at(main,X),y0=at(side,Y),z0=at(main,Z);
+    if(Math.abs(x0-at(side,X))>eps||r>=.65*R)return null;
+    const n=step>11?8:(step>=5||Model.cellLimit<=10000)?12:step>=3?16:20;
+    const passes=Model.targets(b).length;
+    const nr=n/4+passes,w=R/Math.SQRT2;
+    const nx=Math.max(n/2,Math.floor(Math.max(x0-w,L-x0-w)/step))+passes;
+    const nz=Math.max(n/4+2,Math.ceil(Math.max(z0-w,D-z0-w)/step))+passes;
+    const count=2*nx*n*(2*nz+n)+8*n*nr*nz;
+    if(count>Model.cellLimit)return null;
+    const blend=(a,b,t)=>a+(b-a)*t;
+    const line=i=>R*Math.sin((2*i/n-1)*Math.PI/4);
+    const height=j=>T*j/n-y0,root=x=>Math.sqrt(R*R-x*x);
+    // Grade towards the intersection, where the stresses change fastest.
+    const wing=(s,x,i)=>s*blend(x,s>0?L-x0:x0,(i/nx)**1.65);
+    const end=(s,z,k)=>s*blend(z,s>0?D-z0:z0,(k/nz)**1.75);
+    const bits=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
+    const pts=[],cells=[],keys=new Map(),origin=[x0,y0,z0];
+    let scaled=1,aspect=1;
+    function node(v){
+      const p=b.size.map((_,k)=>{const j=axes.indexOf(k);return origin[j]+v[j];});
+      const key=p.map(x=>Math.round(x*1e8)).join(',');
+      if(!keys.has(key))keys.set(key,pts.push(p)-1);
+      return keys.get(key);
+    }
+    function element(xyz){
+      const ids=bits.map(c=>node(xyz(c[X],c[Y],c[Z])));
+      // Each block is a bilinear quad swept along a straight axis with
+      // positive interpolated length. Check both ends of every corner line.
+      for(let i=0;i<8;i++){
+        const vectors=[1,3,4].map((mask,j)=>bits[i][j]?Solid.sub(pts[ids[i]],pts[ids[i^mask]]):Solid.sub(pts[ids[i^mask]],pts[ids[i]]));
+        const h=vectors.map(v=>Math.hypot(...v));
+        scaled=Math.min(scaled,Solid.dot(vectors[0],Solid.cross(vectors[1],vectors[2]))/(h[0]*h[1]*h[2]));
+        aspect=Math.max(aspect,Math.max(...h)/Math.min(...h));
+      }
+      cells.push({n:ids,sides:[],exposed:[]});
+    }
+    for(const sx of [-1,1])for(let i=0;i<nx;i++)for(let j=0;j<n;j++){
+      for(const sz of [-1,1])for(let k=0;k<nz;k++)element((a,b,c)=>[
+        wing(sx,w,i+(sx>0?a:1-a)),height(j+b),end(sz,w,k+(sz>0?c:1-c))]);
+      for(let k=0;k<n;k++)element((a,b,c)=>{
+        const z=line(k+c);
+        return [wing(sx,root(z),i+(sx>0?a:1-a)),height(j+b),z];
+      });
+    }
+    function spoke(i,t){
+      const j=i%(4*n),s=Math.floor(j/n),u=j%n,theta=j*Math.PI/(2*n)-3*Math.PI/4;
+      const p=[[line(u),height(0)],[w,height(u)],[line(n-u),height(n)],[-w,height(n-u)]][s];
+      return [blend(r*Math.cos(theta),p[0],t),blend(r*Math.sin(theta),p[1],t)];
+    }
+    for(let i=0;i<4*n;i++)for(let j=0;j<nr;j++){
+      const lo=j/nr,hi=(j+1)/nr,s=Math.floor(i/n);
+      const q=[spoke(i,hi),spoke(i+1,hi),spoke(i+1,lo),spoke(i,lo)];
+      for(const sign of [-1,1])for(let k=0;k<nz;k++)element((a,b,c)=>{
+        const [x,y]=q[((b?3-a:a)+4-s)%4];
+        return [x,y,end(sign,root(x),k+(sign>0?c:1-c))];
+      });
+    }
+    if(!(scaled>.15&&aspect<32))return null;
+    const shared=new Map();
+    for(const cell of cells)for(const [f,face] of hexSides.entries()){
+      const ids=face.map(j=>cell.n[j]),key=ids.slice().sort((a,b)=>a-b).join(',');
+      if(!shared.delete(key))shared.set(key,{cell,f,ids});
+    }
+    // Integrate the closed skin by the divergence theorem. For a bilinear
+    // face, averaging its two diagonal triangulations integrates p·n exactly.
+    let volume=0;
+    for(const {cell,f,ids} of shared.values()){
+      const p=ids.map(i=>pts[i]);
+      for(let i=0;i<4;i++)volume+=Solid.dot(p[i],Solid.cross(next(p,i),next(p,i+1)))/12;
+      if(p.every(v=>Math.abs(v[f>>1]-(f%2?b.size[f>>1]:0))<eps))cell.sides.push(f);
+      else if(!p.every(v=>Math.abs(Math.hypot(v[X]-x0,v[Z]-z0)-R)<eps)&&
+              !p.every(v=>Math.abs(Math.hypot(v[X]-x0,v[Y]-y0)-r)<eps))return null;
+      cell.exposed.push(f);
+    }
+    const expected=cadVolume(b);
+    if(!(Math.abs(volume-expected)<expected*.001))return null;
+    return {axes,size,rims:new Map(),count,solid:{pts,cells},
+      info:{fitted:true,crossed:true,expected,partial:0,minFraction:1,aspect,scaled,divisions:4*n,layers:n}};
+  }
   function layout(b,cuts,step,rests){
     if(!cuts.length||b.miter||Model.round(b)||rests.some(s=>s.part===b.id&&Model.supportScope(s)!=='area'))return null;
     const {order:axes,size}=cuts[0].frame,[L,W,T]=size;
-    if(cuts.some(c=>c.plane||c.frame.order[2]!==axes[2]||Math.abs(c.depth-T)>eps))return null;
+    if(cuts.some(c=>c.plane))return null;
+    if(cuts.some(c=>c.frame.order[2]!==axes[2]))return crossed(b,cuts,step);
+    if(cuts.some(c=>Math.abs(c.depth-T)>eps))return layered(b,cuts,step);
     const shape=footprint(b,cuts);if(!shape)return null;
     const {paths,expected}=shape;
     const marks=Model.targets(b).map(pass=>pass.filter(t=>t.axis!==axes[2]).map(t=>axes.slice(0,2).map(k=>t.local[k])));
@@ -21883,19 +22412,12 @@ const ContourHex=(()=>{
     function add(q){
       // Rotate corner numbering so the solver's face ids still correspond
       // to the +/- blank axes on supports, joins and loaded faces.
-      let shift;
+      q=orient(q,L,W);
+      if(!q){valid=false;return;}
       for(let i=0;i<4;i++){
-        const a=q[i],z=next(q,i),d=distance(a,z),c=next(q,i+1);
-        scaled=Math.min(scaled,det(a,z,c)/(d*distance(z,c)));
-        const f=Math.abs(a[1])+Math.abs(z[1])<eps?0:Math.abs(a[0]-L)+Math.abs(z[0]-L)<eps?1:
-          Math.abs(a[1]-W)+Math.abs(z[1]-W)<eps?2:Math.abs(a[0])+Math.abs(z[0])<eps?3:-1;
-        if(f>=0){
-          const s=(i+4-f)%4;
-          if(shift!=null&&shift!==s)valid=false;
-          shift=s;
-        }
+        const a=q[i],z=next(q,i),c=next(q,i+1);
+        scaled=Math.min(scaled,det(a,z,c)/(distance(a,z)*distance(z,c)));
       }
-      if(shift)q=q.slice(shift).concat(q.slice(0,shift));
       const h=q.map((p,i)=>distance(p,next(q,i)));
       aspect=Math.max(aspect,Math.max(thick,...h)/Math.min(thin,...h));
       volume+=area(q)*T;quads.push({p:q});
@@ -29087,11 +29609,11 @@ const Research=(()=>{
   }
   function boundary(r,m){
     if(!r.quality?.length)return '';
-    const lines=r.quality.map(({part,partial,expected,fitted})=>{
+    const lines=r.quality.map(({part,partial,expected,fitted,crossed,layered})=>{
       let v=0;
       for(let j=0;j<r.elements;j++)if(r.volume.parts[j]===part)v+=r.volume.weights[j];
       const diff=Math.abs(v-expected)/expected*100;
-      return m.parts[part].name+(fitted?'　輪郭に沿う六面体':'　境界 '+partial+' 要素')+'　体積差 '+(diff<.01?'0.01% 未満':fmt(diff)+'%');
+      return m.parts[part].name+(crossed?'　交差穴に沿う六面体':layered?'　多層六面体':fitted?'　輪郭に沿う六面体':'　境界 '+partial+' 要素')+'　体積差 '+(diff<.01?'0.01% 未満':fmt(diff)+'%');
     });
     return '\n'+lines.join('\n');
   }
@@ -29364,7 +29886,10 @@ const Research=(()=>{
       (Model.loads(design).some(l=>l.kind==='point')?'接触幅が分かる場合は面荷重の範囲を指定できます。':'同じ位置の値も比較してください。');
     const quality=$('meshQuality');quality.replaceChildren();
     for(const q of r.quality||[]){
-      const message=q.fitted?'輪郭に沿う六面体　押し出し方向 '+q.layers+' 層　円孔の周囲に環状分割 '+q.rings+' か所　最小スケールドヤコビアン '+fmt(q.scaled):
+      const method=q.crossed?'交差穴に沿う六面体　小穴の円周 '+q.divisions+' 分割　円筒面は近似':
+        q.layered?'深さに沿う多層六面体　深さ方向 '+q.levels+' 区間・計 '+q.layers+' 層':
+        '輪郭に沿う六面体　押し出し方向 '+q.layers+' 層　円孔の周囲に環状分割 '+q.rings+' か所';
+      const message=q.fitted?method+'　最小スケールドヤコビアン '+fmt(q.scaled):
         '加工後の体積で積分　境界 '+q.partial+' 要素　最小残存率 '+fmt(q.minFraction*100)+'%　残存率 1% 未満 '+q.small+' 要素　補助線の統合 '+(q.merged+q.consolidated)+' 本';
       quality.append(el('p',design.parts[q.part].name+'　'+message+(q.fitted?'　最大辺長比 ':'　最大格子幅比 ')+fmt(q.aspect)));
     }
@@ -41404,9 +41929,11 @@ function showConditions(){
   try{
     const step=Model.meshStep(design,reference);
     const count=Model.elementCount(design.parts,step,shaped,Model.supports(design),Model.splitParts(design));
-    const fitted=design.parts.some(b=>b.operations&&CutMesh.trimmed(b)&&
-      CutMesh.layout(b,step,Model.supports(design),Model.splitParts(design))?.info?.fitted);
-    $('meshInfo').textContent=(fitted?'輪郭に沿う六面体を使用　':design.parts.some(b=>b.operations&&CutMesh.trimmed(b))?'加工後に残る形で計算　':shaped?'形状に沿って分割　':'')+(step>Model.analysisModes[Model.analysisMode].pitch?'自動調整　':'')+'分割幅の目安 '+step+' mm ／ '+count.toLocaleString('ja-JP')+' 要素';
+    const layouts=design.parts.filter(b=>b.operations&&CutMesh.trimmed(b)).map(b=>
+      CutMesh.layout(b,step,Model.supports(design),Model.splitParts(design)).info);
+    const label=layouts.some(q=>q?.crossed)?'交差穴に沿う六面体':layouts.some(q=>q?.layered)?'深さに沿う多層六面体':
+      layouts.some(q=>q?.fitted)?'輪郭に沿う六面体を使用':layouts.length?'加工後に残る形で計算':shaped?'形状に沿って分割':'';
+    $('meshInfo').textContent=(label?label+'　':'')+(step>Model.analysisModes[Model.analysisMode].pitch?'自動調整　':'')+'分割幅の目安 '+step+' mm ／ '+count.toLocaleString('ja-JP')+' 要素';
   }catch(error){$('meshInfo').textContent=error.message;}
 }
 function current(){return design.parts.find(b=>b.id===selected);}
