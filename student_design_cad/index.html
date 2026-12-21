@@ -1642,7 +1642,7 @@ footer:has(#analysisMeter:not([hidden])){background:white;box-shadow:0 -3px 16px
 #analysisTrack span::before{content:"";display:block;height:6px;margin:0 0 3px;background:#e0eaeb;border-radius:5px}
 #analysisTrack .passed::before{background:#39958b}
 #analysisTrack .current{color:#005451;font-weight:750}
-#analysisTrack .current::before{background:linear-gradient(90deg,var(--teal) var(--done),#bae3de var(--done))}
+#analysisTrack .passed::after{content:" ✓";font-weight:750}
 #analysisTrack .busy::before{background:repeating-linear-gradient(120deg,#16827a 0 8px,#99d4cc 8px 14px);background-size:32.33px 100%}
 @media(prefers-reduced-motion:no-preference){
   #analysisTrack .busy::before{animation:working 1s linear infinite}
@@ -2821,7 +2821,7 @@ body[data-mode=strength] #run:disabled{background:var(--paper);color:var(--muted
 #analysisMeter #analysisTrack span::before{height:7px;background:var(--page)}
 #analysisMeter #analysisTrack .passed::before{background:var(--accent)}
 #analysisMeter #analysisTrack .current{color:var(--accent)}
-#analysisMeter #analysisTrack .current::before{background:linear-gradient(90deg,var(--accent) var(--done),var(--selected) var(--done))}
+#analysisMeter #analysisTrack .passed::after{color:var(--accent)}
 #analysisMeter #analysisTrack .busy::before{background:repeating-linear-gradient(120deg,var(--accent) 0 8px,var(--selected) 8px 14px);background-size:32.33px 100%}
 @media(max-width:550px){
   body>#analysisMeter{padding:10px;gap:10px;top:calc(var(--chrome) + 6px)}
@@ -6234,7 +6234,7 @@ body[data-stress-panel] #motionChoices{justify-content:flex-start}
   <div class="meterBody">
     <div class="meterHead"><strong id="analysisStage" role="status"></strong><span id="analysisCount"></span><span id="elapsed" role="timer"></span></div>
     <div id="analysisTrack" role="progressbar" aria-label="解析の進み具合">
-      <span>分割</span><span>組立</span><span>計算</span><span>応力</span><span>表示</span>
+      <span>準備</span><span>分割</span><span>解析</span><span>応力</span><span>完了</span>
     </div>
   </div>
   <button id="cancel" hidden>中止</button>
@@ -10584,11 +10584,16 @@ const Direct = (() => {
   }
   // A finite budget can stop the count early. Once the full pattern is
   // known, auto selection may also decline before allocating rows/values.
-  function factor(matrix, points, indices, mapped=false, budget=Infinity, progress=()=>{}, acceptEstimate=null) {
+  function factor(matrix, points, indices, mapped=false, budget=Infinity, progress=()=>{}, acceptEstimate=null, contact=null) {
     const {n, offsets, col, val} = matrix;
     // CSR plus perm, inverse, parent, visited, lengths, start, diagonal,
     // work, path and pattern. Each structural entry adds a row and a value.
-    const fixed = matrix.bytes + 48*n + 4;
+    // Optional partial LDLᵀ. Only unilateral contact can change K_CC.
+    // Keep the interior ordering stable, including clamped/projected DOFs.
+    const q=contact?.size||0, split=n-q;
+    if(q>1024)throw Error('接触部の自由度が試験上限（1,024）を超えます。自動を選んでください。');
+    // Constant correction, current dense factor and one simultaneous trial.
+    const fixed = matrix.bytes + 48*n + 4 + (q ? 4*n+24*q*q : 0);
     // Only the row ordinal is narrowed. Pointers count ALL entries and
     // remain 32-bit, and all coefficients retain double precision.
     const Row=n<=65536?Uint16Array:Int32Array;
@@ -10597,6 +10602,11 @@ const Direct = (() => {
     if (maxEntries < 0) return null;
     progress("estimate",0,n);
     const perm = mapped ? connectedOrder(matrix,indices) : ordering(points, indices, n);
+    if(q){
+      let i=0,j=split;
+      for(const d of perm.slice())perm[contact.has(d)?j++:i++]=d;
+      if(i!==split)throw Error('接触部の自由度を確認してください。');
+    }
     const inverse = new Int32Array(n);
     for (let k=0; k<n; k++) inverse[perm[k]] = k;
     const parent = new Int32Array(n).fill(-1);
@@ -10611,7 +10621,7 @@ const Direct = (() => {
       for (let p=offsets[row]; p<offsets[row+1]; p++) {
         let j = inverse[col[p]];
         if (j >= k) continue;
-        while (visited[j] !== k) {
+        while (j<split && visited[j] !== k) {
           visited[j] = k;
           lengths[j]++;
           if (++entries > maxEntries) return null;
@@ -10623,7 +10633,8 @@ const Direct = (() => {
     const estimateBytes = fixed + entries*entryBytes;
     // LDLᵀ updates grow quadratically with each filled column's length.
     // Normalize by the number of entries traversed in a sparse PCG sweep.
-    let factorWork = 0;
+    // Count the dense triangular updates like squared sparse column lengths.
+    let factorWork = q*(q-1)*(2*q-1)/6;
     for (let j=0; j<n; j++) factorWork += lengths[j]*lengths[j];
     const workScore = factorWork / Math.max(1, col.length);
     if (acceptEstimate && !acceptEstimate({estimateBytes, factorWork, workScore})) return null;
@@ -10648,6 +10659,7 @@ const Direct = (() => {
       throw new AllocationError();
     }
     const diagonal = new Float64Array(n);
+    const correction=q?new Float64Array(q*q):null;
     const work = new Float64Array(n), path = new Int32Array(n), pattern = new Int32Array(n);
     // A child column's filled tail is contained in its parent's column.
     // If the lengths differ by one and the parent is the next column, the
@@ -10660,10 +10672,10 @@ const Direct = (() => {
       let begin = n;
       for (let p=offsets[row]; p<offsets[row+1]; p++) {
         let j = inverse[col[p]];
-        if (j > k) continue;
+        if (j > k || j>=split) continue;
         work[j] = val[p];
         let size = 0;
-        while (visited[j] !== k) {
+        while (j<split && visited[j] !== k) {
           visited[j] = k;
           path[size++] = j;
           j = parent[j];
@@ -10730,23 +10742,76 @@ const Direct = (() => {
         values[next] = lij;
         lengths[j]++;
       }
+      if(k>=split){
+        // With K_CC omitted, the scatter left -K_CI K_II⁻¹ K_IC in
+        // the trailing row. Store just its lower triangle, including zeros.
+        const i=k-split;
+        for(let j=0;j<i;j++){
+          correction[i*q+j]=work[split+j];
+          work[split+j]=0;
+        }
+        correction[i*q+i]=pivot;
+        continue;
+      }
       if (!(pivot > 0) || !Number.isFinite(pivot)) throw Error("直接法で正のピボットを得られません。部品の支持と接合を確認してください。");
       diagonal[k] = pivot;
     }
     const bytes = start.byteLength + rows.byteLength + values.byteLength + diagonal.byteLength + perm.byteLength;
-    return {perm, start, rows, values, diagonal, bytes, estimateBytes, factorWork, workScore};
+    const base={perm,start,rows,values,diagonal,bytes,estimateBytes,factorWork,workScore};
+    if(!q)return base;
+    const index=new Int32Array(n).fill(-1);
+    for(let i=0;i<q;i++)index[perm[split+i]]=i;
+    base.bytes+=index.byteLength+correction.byteLength;
+    return refactor({base,q,index,correction},matrix);
+  }
+
+  // A load-limit probe must never overwrite the saved equilibrium factor.
+  // The sparse columns and correction are immutable across active sets.
+  function refactor(reduction,matrix){
+    const {base,q,index,correction}=reduction, {n,offsets,col,val}=matrix;
+    const dense=correction.slice();
+    for(let i=0;i<q;i++){
+      const r=base.perm[n-q+i];
+      for(let p=offsets[r];p<offsets[r+1];p++){
+        const j=index[col[p]];
+        if(j>=0&&j<=i)dense[i*q+j]+=val[p];
+      }
+    }
+    // In-place LDLᵀ of the Schur complement. Descending rows keep
+    // column j unscaled until the last use of every entry in the update.
+    for(let j=0;j<q;j++){
+      const d=dense[j*q+j];
+      if(!(d>0)||!Number.isFinite(d))throw new ReductionError('接触部を解けません。部品の支持と接合を確認してください。');
+      for(let i=q-1;i>j;i--){
+        const l=dense[i*q+j]/d;
+        for(let k=j+1;k<=i;k++)dense[i*q+k]-=l*dense[k*q+j];
+        dense[i*q+j]=l;
+      }
+    }
+    return {...base,bytes:base.bytes+dense.byteLength,reduction,dense};
   }
 
   function solve(factor, rhs) {
     const {perm, start, rows, values, diagonal} = factor;
     const n = rhs.length, y = new Float64Array(n), x = new Float64Array(n);
     for (let j=0; j<n; j++) y[j] = rhs[perm[j]];
-    for (let j=0; j<n; j++) {
+    const q=factor.reduction?.q||0, split=n-q;
+    for (let j=0; j<split; j++) {
       const v = y[j];
       for (let p=start[j]; p<start[j+1]; p++) y[rows[p]] -= values[p] * v;
     }
-    for (let j=0; j<n; j++) y[j] /= diagonal[j];
-    for (let j=n-1; j>=0; j--) {
+    for (let j=0; j<split; j++) y[j] /= diagonal[j];
+    if(q){
+      const a=factor.dense;
+      for(let i=0;i<q;i++)for(let j=0;j<i;j++)y[split+i]-=a[i*q+j]*y[split+j];
+      for(let i=0;i<q;i++)y[split+i]/=a[i*q+i];
+      for(let i=q-1;i>=0;i--){
+        const v=y[split+i];
+        x[perm[split+i]]=v;
+        for(let j=0;j<i;j++)y[split+j]-=a[i*q+j]*v;
+      }
+    }
+    for (let j=split-1; j>=0; j--) {
       let v = y[j];
       for (let p=start[j]; p<start[j+1]; p++) v -= values[p] * y[rows[p]];
       y[j] = v;
@@ -10755,7 +10820,8 @@ const Direct = (() => {
     return x;
   }
   class AllocationError extends Error {}
-  return {factor, solve, AllocationError};
+  class ReductionError extends Error {}
+  return {factor, solve, refactor, AllocationError, ReductionError};
 })();
 
 "use strict";
@@ -12757,11 +12823,11 @@ const Elastic = (() => {
       b[i]=t;
     }
   }
-  function relativeResidual(matrix,x,force,scratch){
+  function relativeResidual(matrix,x,force,scratch,Failure=Error){
     multiply(matrix,x,scratch);
     for(let i=0;i<x.length;i++)scratch[i]-=force[i];
     const relative=Math.sqrt(dot(scratch,scratch)/dot(force,force));
-    if(!Number.isFinite(relative)||relative>1e-6)throw Error("つり合いの誤差が大きいため、条件を確認してください。");
+    if(!Number.isFinite(relative)||relative>1e-6)throw new Failure("つり合いの誤差が大きいため、条件を確認してください。");
     return relative;
   }
   // Keep CSR for direct solves and for the independent residual check.
@@ -12815,7 +12881,8 @@ const Elastic = (() => {
       }
     }
     // SSOR, omitting a constant common to all preconditioned residuals.
-    const omega=1.35;
+    // The thin, compliant nail interfaces favour less over-relaxation.
+    const omega=system.contactMatrix?1.15:1.35;
     function times(x,out){
       for(let k=0,i=0;i<n;i+=3,k++){
         let a=0,b=0,c=0;
@@ -12864,16 +12931,30 @@ const Elastic = (() => {
     }
     return {times,sweep,transfer,blockBytes};
   }
-  function pcg(matrix,force,progress,blocks=null){
+  function pcg(matrix,force,progress,blocks=null,initial=null){
     const {n,offsets,col,val,diag}=matrix;
     const x=new Float64Array(n), r=force.slice(), z=new Float64Array(n), d=new Float64Array(n), q=new Float64Array(n);
-    if(blocks)blocks.transfer(force,r,true);
+    const norm=Math.sqrt(dot(force,force));if(!norm) throw Error("力が固定面に直接かかっています。荷重位置を変えてください。");
+    let warm=false;
+    if(initial){
+      // Test the starting residual on the current tangent, in original order.
+      // Discard a poor guess instead of assuming the previous mask still fits.
+      multiply(matrix,initial,q);
+      for(let i=0;i<n;i++)q[i]=force[i]-q[i];
+      const error=Math.sqrt(dot(q,q))/norm;
+      if(error<1e-8)return {x:initial.slice(),residual:error,iterations:0,warm:true};
+      if(error<1){
+        warm=true;
+        if(blocks)blocks.transfer(initial,x,true);else x.set(initial);
+      }
+    }
+    if(blocks)blocks.transfer(warm?q:force,r,true);
+    else if(warm)r.set(q);
     // Symmetric Gauss-Seidel preconditioner. Both sweeps are needed for SPD.
     function precondition(){
       for(let i=0;i<n;i++){let t=r[i];for(let p=offsets[i];p<diag[i];p++)t-=val[p]*z[col[p]];z[i]=t/val[diag[i]];}
       for(let i=n-1;i>=0;i--){let t=0;for(let p=diag[i]+1;p<offsets[i+1];p++)t+=val[p]*z[col[p]];z[i]-=t/val[diag[i]];}
     }
-    const norm=Math.sqrt(dot(force,force));if(!norm) throw Error("力が固定面に直接かかっています。荷重位置を変えてください。");
     let last=0;
     for(let iter=0;iter<3500;iter++){
       if(iter%4===0)progress("iterate",iter);
@@ -12888,7 +12969,7 @@ const Elastic = (() => {
         if(blocks)blocks.transfer(z,x,false);
         const solution=blocks?z:x;
         const residual=relativeResidual(matrix,solution,force,q);
-        return {x:solution,residual,iterations:iter+1};
+        return {x:solution,residual,iterations:iter+1,warm};
       }
       last=rz;
     }
@@ -13075,7 +13156,7 @@ const Elastic = (() => {
     }
     return {i9,q1:cells.length-i9,modeBytes,reason:reasons.join('・'),metrics:stats};
   }
-  function prepare(model,step,mapped,progress,formulation,loss,jointLoss){
+  function prepare(model,step,mapped,progress,formulation,loss,jointLoss,reduce){
     progress("mesh");
     const grade=formulation==='quality'||formulation==='qualityQ1';
     const body=mapped?Mapped.mesh(model,step,corners,(g,axes)=>elasticity(g,model.wood,axes),grade):mesh(model,step);
@@ -13113,7 +13194,7 @@ const Elastic = (() => {
         cells[i].material={...mat,K:mat.K.map(x=>x*(1-loss[i]))};
       }
     }
-    let contactMatrix=null;
+    let contactMatrix=null,contactDofs=null;
     if(mapped){
       const append=(r,c,v)=>{(joints[r]??=[]).push(c,v);};
       const project=body.rotations?projectClamps(body,indices,append):append;
@@ -13127,6 +13208,21 @@ const Elastic = (() => {
           body.checkContact(body.ties);
           for(let i=0;i<joints.length;i++)if(joints[i])joints[i].length=lengths[i]||0;
           Interfaces.contactMatrix(body.ties,slots,project);
+          if(reduce){
+            // The first tangent has every point closed. Its diagonal spans all
+            // possible normal contributions, after any clamp projection.
+            const first=!contactDofs;
+            contactDofs??=new Set();
+            for(let r=0;r<joints.length;r++){
+              const row=joints[r];
+              if(!row)continue;
+              for(let j=lengths[r]||0;j<row.length;j+=2){
+                if(first){contactDofs.add(r);contactDofs.add(row[j]);}
+                else if(!contactDofs.has(r)||!contactDofs.has(row[j]))
+                  throw Error('接触部の自由度が変わったため、通常の直接法を選んでください。');
+              }
+            }
+          }
           return assemble(cells,indices,nd,joints);
         };
       }
@@ -13137,8 +13233,8 @@ const Elastic = (() => {
     const size=model.parts[0].size;
     const compact=mapped&&model.parts.length===1&&Math.max(...size)<=20*Math.min(...size)&&
       nd>=1500&&pinned.every(mask=>mask===0||mask===7);
-    return {...body,pinned,indices,compact,contactMatrix,
-      matrix:contactMatrix?contactMatrix():assemble(cells,indices,nd,joints)};
+    const matrix=contactMatrix?contactMatrix():assemble(cells,indices,nd,joints);
+    return {...body,pinned,indices,compact,contactMatrix,contactDofs,matrix};
   }
   // Empirical crossover for these JS kernels, not a FLOP count or a time.
   // In the uncertain range, a changed load may justify factoring once for
@@ -13162,8 +13258,32 @@ const Elastic = (() => {
     // On re-entry the progress meter has already reached the solve stage.
     const report=retry?(stage,...args)=>progress(stage==="estimate"?"reestimate":stage,...args):progress;
     try{
-      system.factor=Direct.factor(system.matrix,system.pt,system.indices,mapped,
-        auto?budget:Infinity,report,accept);
+      const factor=(plan,contact)=>Direct.factor(system.matrix,system.pt,system.indices,mapped,
+        auto?budget:Infinity,report,plan,contact);
+      const q=system.contactDofs?.size||0;
+      if(auto&&q>0&&q<=1024&&8*q<=system.matrix.n){
+        // Compare symbolic costs before allocating either numeric factor.
+        let ordinary=null;
+        factor(estimate=>{if(accept(estimate))ordinary=estimate;return false;});
+        if(!ordinary)return skip?"work":"memory";
+        try{
+          system.factor=factor(estimate=>{
+            // Allow extra fill up front only for cheap subsequent updates.
+            if(estimate.factorWork>1.5*ordinary.factorWork ||
+               q*q*q/3>0.25*ordinary.factorWork ||
+               (!retry&&!preferDirect(estimate.workScore)))return false;
+            system.estimate=estimate;
+            return true;
+          },system.contactDofs);
+        }catch(e){
+          if(!(e instanceof Direct.ReductionError||e instanceof Direct.AllocationError||e instanceof RangeError))throw e;
+          system.factor=null;
+        }
+        if(!system.factor){
+          system.contactDofs=null;
+          system.factor=factor(accept);
+        }
+      }else system.factor=factor(accept,requested==="schur"?system.contactDofs:null);
       if(!system.factor)return skip?"work":"memory";
       system.selection=retry;
       return null;
@@ -13218,6 +13338,20 @@ const Elastic = (() => {
     for(const [i,hit] of targets.entries())if(hit)hit.fixedFactor=factors[i];
     return {calls,reason};
   }
+  // A positive scaling leaves a homogeneous unilateral contact law on
+  // the same branch. Check every free load component and the full residual.
+  function scaledResponse(matrix,previous,rhs){
+    const ratio=dot(rhs,previous.rhs)/dot(previous.rhs,previous.rhs);
+    if(!(ratio>0&&Number.isFinite(ratio)))return null;
+    for(let i=0;i<rhs.length;i++){
+      if(Math.abs(rhs[i]-ratio*previous.rhs[i])>64*Number.EPSILON*Math.abs(rhs[i]))return null;
+    }
+    const x=previous.x.map(v=>v*ratio),check=new Float64Array(rhs.length);
+    multiply(matrix,x,check);
+    for(let i=0;i<rhs.length;i++)check[i]-=rhs[i];
+    const residual=Math.sqrt(dot(check,check)/dot(rhs,rhs));
+    return residual<=1e-8?{x,residual}:null;
+  }
   function solve(model,step=null,requestedMethod="auto",cache={},mapped=false,options={}){
     const {progress:report=()=>{},budgetBytes=128*1048576}=options;
     let tracing=false;
@@ -13230,7 +13364,7 @@ const Elastic = (() => {
     }else model=Model.focused(model,focus);
     Model.ready(model);
     step??=Model.meshStep(model);
-    if(!["auto","direct","pcg"].includes(requestedMethod))throw Error("未知の解析方法です。");
+    if(!["auto","direct","pcg","schur"].includes(requestedMethod))throw Error("未知の解析方法です。");
     let budget=requestedMethod==="auto"?budgetBytes:null;
     if(requestedMethod==="auto" && (!Number.isFinite(budget)||budget<=0))throw Error("メモリの設定を確認してください。");
     const formulation=options.formulation??'Q1';
@@ -13243,7 +13377,7 @@ const Elastic = (() => {
     const reused=cache.key===key && !!cache.system;
     if(!reused){
       cache.system=null;cache.key=null;
-      const system=prepare(model,step,mapped,progress,formulation,options.damage?.loss,options.damage?.jointLoss);
+      const system=prepare(model,step,mapped,progress,formulation,options.damage?.loss,options.damage?.jointLoss,requestedMethod==="schur"||requestedMethod==="auto");
       system.fallback=choose(system,mapped,requestedMethod,budget,progress);
       cache.system=system;
       cache.key=key;
@@ -13293,13 +13427,17 @@ const Elastic = (() => {
     if(weightForce)for(let i=0;i<force.length;i++)force[i]+=weightForce[i];
     const rhs=reduceForce(force);
     if(!(dot(rhs,rhs)>1e-26*scale*scale)) throw Error(mapped?'支えが止める方向だけに力がかかっているか、荷重が相殺されています。位置と向きを確認してください。':'力が固定面に直接かかっています。荷重位置を変えてください。');
-    let iterations=0,blockBytes=0;
+    let iterations=0,blockBytes=0,warmStarts=0,retriedContact=false;
     let factorReused=reused && !!system.factor;
+    const prior=system.response;
+    system.response=null;
+    const proportional=prior&&!model.density&&!weightForce&&scaledResponse(matrix,prior,rhs);
+    let responseReused=false;
     const score=system.estimate?.workScore;
     const loadKey=system.fallback==="work" && score<8000?
       JSON.stringify([Model.loads(model),model.density]):null;
     const changed=loadKey!==null && loadKey!==system.lastLoad;
-    if(changed && system.lastLoad!==undefined && preferDirect(score,system.pcgWork)){
+    if(!proportional && changed && system.lastLoad!==undefined && preferDirect(score,system.pcgWork)){
       system.fallback=choose(system,mapped,requestedMethod,budget,progress,"repeated");
     }
     function prepareBlocks(){
@@ -13309,19 +13447,29 @@ const Elastic = (() => {
       }
       return null;
     }
-    let packed=prepareBlocks();
-    function solveCase(b){
+    let packed=proportional?null:prepareBlocks();
+    function ordinaryAfterFailure(e){
+      if(requestedMethod!=="auto"||!(e instanceof Direct.ReductionError||e instanceof RangeError))throw e;
+      if(!tracing)retriedContact=true;
+      system.factor=null;system.contactDofs=null;factorReused=false;
+      system.fallback=choose(system,mapped,requestedMethod,budget,progress,"contact-retry");
+      packed=prepareBlocks();
+    }
+    function solveCase(b,initial=null){
       // One component may act entirely on fixed nodes.
       if(weightForce&&!dot(b,b))return {x:new Float64Array(matrix.n),residual:0};
       if(!system.factor){
-        let solution=pcg(matrix,b,progress,packed);
+        let solution=pcg(matrix,b,progress,packed,initial);
+        if(!solution)iterations+=3500;
         if(packed&&solution)blockBytes=packed.blockBytes;
         if(packed&&!solution){
           packed=null;
           solution=pcg(matrix,b,progress);
+          if(!solution)iterations+=3500;
         }
         if(solution){
           iterations+=solution.iterations;
+          if(solution.warm)warmStarts++;
           return solution;
         }
         // Only exhaustion of PCG's iteration limit is recoverable.
@@ -13331,7 +13479,14 @@ const Elastic = (() => {
       }
       progress("substitute");
       const x=Direct.solve(system.factor,b);
-      return {x,residual:relativeResidual(matrix,x,b,new Float64Array(matrix.n))};
+      try{
+        const failure=system.factor.reduction?Direct.ReductionError:Error;
+        return {x,residual:relativeResidual(matrix,x,b,new Float64Array(matrix.n),failure)};
+      }catch(e){
+        if(!system.factor.reduction)throw e;
+        ordinaryAfterFailure(e);
+        return solveCase(b);
+      }
     }
     function expand(x){
       const field=pt.map((p,n)=>[0,1,2].map(k=>indices[3*n+k]<0?0:x[indices[3*n+k]]));
@@ -13344,20 +13499,53 @@ const Elastic = (() => {
     }
     // Solve the actual combined force first. No superposition of separately
     // converged unilateral states. A changed mask invalidates BOTH solvers.
-    let contactPasses=0;
+    // Store exact contact masks (16 quadrature points per code unit).
+    // A repeated mask with the same deterministic cold solve is a cycle.
+    function contactMask(){
+      let mask='',word=0,bit=0;
+      for(const tie of system.ties)for(const patch of tie.contact||[])for(const point of patch.points){
+        if(point.active)word|=1<<bit;
+        if(++bit===16){mask+=String.fromCharCode(word);word=bit=0;}
+      }
+      return mask+String.fromCharCode(word);
+    }
+    let contactPasses=0,reducedUpdates=0;
     function equilibrium(load=rhs){
-      if(!system.contactMatrix)return solveCase(liveRhs||rhs);
+      const scaled=!tracing&&proportional;
+      let initial=!tracing&&!weightForce&&!system.factor?prior?.x:null;
+      if(!system.contactMatrix){
+        if(scaled){responseReused=true;return scaled;}
+        return solveCase(liveRhs||rhs,initial);
+      }
       cache.key=null; // a singular or unconverged trial must not be reused
+      const seen=new Map();
       for(let pass=1;pass<=32;pass++){
         contactPasses=pass;
-        const state=solveCase(load);
+        const mask=contactMask();
+        if(seen.has(mask))initial=null;
+        const state=pass===1&&scaled?scaled:solveCase(load,initial);
         if(!Interfaces.updateContact(system.ties,expand(state.x))){
+          if(state===scaled)responseReused=true;
           cache.key=key;
           return state;
         }
         if(pass===32)break;
+        const mode=system.factor?(system.factor.reduction?'reduced':'direct'):packed?'block':'scalar';
+        const cold=state!==scaled&&!state.warm;
+        if(cold&&seen.get(mask)===mode)throw Error('板の接触が安定しません。支え方と釘の位置を確認してください。');
+        seen.set(mask,cold?mode:'');
+        initial=system.factor?null:state.x;
+        const reduction=system.factor?.reduction;
         system.factor=null;packed=null;factorReused=false;
         matrix=system.matrix=system.contactMatrix();
+        if(reduction){
+          progress("contact");
+          try{
+            system.factor=Direct.refactor(reduction,matrix);
+            reducedUpdates++;
+          }catch(e){ordinaryAfterFailure(e);}
+          continue;
+        }
         // Stay in the displacement phase while updating the contact set.
         system.fallback=choose(system,mapped,requestedMethod,budget,
           (stage,...args)=>progress(stage==='estimate'?'contact':stage,...args));
@@ -13501,7 +13689,7 @@ const Elastic = (() => {
       // Extra load cases share the mesh; never send their fields to the UI.
       const patches=system.ties.flatMap(t=>t.contact||[]);
       const masks=patches.map(p=>Uint8Array.from(p.points,s=>s.active));
-      const saved={matrix,estimate:system.estimate,factor:system.factor,fallback,selection:system.selection};
+      const saved={matrix,contactDofs:system.contactDofs,estimate:system.estimate,factor:system.factor,fallback,selection:system.selection};
       const originalPasses=contactPasses,reuse=factorReused;
       let passes=0;
       const trial=deadRhs.slice();
@@ -13555,6 +13743,11 @@ const Elastic = (() => {
       system.lastLoad=loadKey;
       system.pcgWork=(system.pcgWork??0)+iterations;
     }
+    // Cache only the two free vectors. Recompute stresses, reactions, FI
+    // and display data on every run, never retaining a transferred buffer.
+    const responseBytes=16*matrix.n;
+    if(!model.density&&!weightForce&&matrix.bytes+(factor?.bytes||blockBytes)+64*matrix.n<=(budget??budgetBytes))
+      system.response={rhs,x};
     const edgeShifts=loads?.edges?.map(samples=>samples.map(({ids,w})=>
       [0,1,2].map(k=>ids.reduce((sum,id,j)=>sum+disp[id][k]*w[j],0))));
     const forms=system.forms;
@@ -13563,7 +13756,9 @@ const Elastic = (() => {
       formFallback:!forms.i9&&forms.reason?forms.reason+'を含むため':null,
       edgeShifts,focus,recovery,requestedMethod,fallback,budgetBytes:budget,analysisMode:Model.analysisMode,
       directBytes:system.estimate?.estimateBytes,workScore:system.estimate?.workScore,factorWork:system.estimate?.factorWork,
-      contactPasses,limitPath,factorReused,selection:system.selection??fallback,
+      reducedDof:factor?.reduction?.q||0,reducedUpdates,warmStarts,
+      responseReused,responseBytes:system.response?responseBytes:0,
+      contactPasses,limitPath,factorReused,selection:retriedContact?'contact-retry':system.selection??fallback,
       volume,totalVolume,quality:system.quality,transverseMax,transverseMin,transverseMaxPart,transverseMinPart,shearPeak,shearPart,shearAt,shearDisplacement,mapped,grids,method,step,reused,reactions,gravity:loads?.gravity??[],moment,jointLoads,csrBytes:matrix.bytes,blockBytes,factorBytes:factor?.bytes||0,dof:matrix.n,pt:out.pt,disp:out.disp,trimmed,surface,peak,peakPart,peakAt,peakDisplacement,compression,compressionPart,compressionAt,compressionDisplacement,probe,maxDisplacement,reaction,applied,residual,iterations,elements:cells.length};
   }
   return {solve};
@@ -21277,11 +21472,11 @@ const StudentUI=(()=>{
     status('解析完了　部品をタップして、応力を調べましょう。');
   }
   const progress=[
-    {name:'メッシュ生成',message:'解析モデルを生成しています'},
-    {name:'剛性計算',message:'剛性を計算しています'},
+    {name:'準備',message:'解析の準備をしています'},
+    {name:'分割',message:'部材を分けて計算の準備をしています'},
     {name:'解析',message:'変形を計算しています'},
     {name:'応力',message:'応力を調べています'},
-    {name:'結果表示',message:'結果を表示しています'}
+    {name:'完了',message:'解析が完了しました'}
   ];
   // Resolve the student palette once for canvas drawing. Group members use
   // lighter shading than the reference part, including on round stock.
@@ -46359,10 +46554,16 @@ const SolverUI=(()=>{
   function budget(){
     const gb=navigator.deviceMemory;
     const mib=!Number.isFinite(gb)||gb<=0?128:gb<=2?48:gb<=4?96:gb<8?192:384;
-    return mib*1048576;
+    // iPadOS may identify itself as a Mac. Leave room for the canvas,
+    // the comparison view and stress recovery in the student build.
+    const tablet=StudentUI&&(/iPad|Android/.test(navigator.userAgent)||
+      (navigator.maxTouchPoints>1&&navigator.platform==='MacIntel'));
+    return (tablet?Math.min(mib,96):mib)*1048576;
   }
   function name(method){return method==='direct'?'直接法':'反復法';}
   function reason(r){
+    if(r.reducedDof)return '接触部 '+r.reducedDof+' 自由度を縮約・部分再分解 '+r.reducedUpdates+' 回';
+    if(r.selection==='contact-retry')return '接触部の縮約を解除して再計算';
     if(r.fallback==='memory')return '直接法の推定容量が '+r.budgetBytes/1048576+' MiB を超過';
     if(r.fallback==='allocation')return 'メモリ確保が困難';
     if(r.fallback==='work')return '直接法の分解量が大きいため';
@@ -46469,6 +46670,12 @@ const SolverUI=(()=>{
     else $('studentFormInfo').textContent='要素方式　'+formNote(r);
     const auto=$('solver').value==='auto';
     const hint=$('solverHint');
+    if($('solver').value==='schur'){
+      hint.hidden=false;
+      hint.textContent=!r?'接触状態が変わるとき、接触部だけを再分解します。':
+        r.reducedDof?'接触部 '+r.reducedDof+' 自由度・部分再分解 '+r.reducedUpdates+' 回':'対象となる接触部がないため通常の直接法を使用しました。';
+      return;
+    }
     hint.hidden=!auto;
     if(!auto)return;
     if(!r)hint.textContent='分解の計算量とメモリ上限（'+budget()/1048576+' MiB）から解き方を選びます。';
@@ -46479,48 +46686,55 @@ const SolverUI=(()=>{
     }
   }
 
-  // Segments represent milestones, not equal durations. Only an operation
-  // with a known item count gets a percentage. PCG may converge at any step.
+  // One track per run. Contact iterations and retries are not a measure of time.
   const stages={
-    prepare:[0,'解析を準備中'],mesh:[0,'部材を分割中'],
+    prepare:[0,'解析を準備中'],mesh:[1,'部材を分割中'],
     assemble:[1,'剛性行列を組み立て中'],compress:[1,'接合と支持を反映中'],
     estimate:[1,'分解量とメモリを確認中'],reestimate:[2,'直接法への切り替えを準備中'],factor:[2,'直接法で行列を分解中'],
     contact:[2,'接触範囲を更新中'],load:[2,'荷重を設定中'],reuse:[2,'前の計算を再利用中'],
     substitute:[2,'直接法で変位を計算中'],iterate:[2,'反復法で変位を計算中'],
     limit:[3,'限界荷重を計算中'],stress:[3,'部材の応力を計算中'],balance:[3,'力のつり合いを確認中'],
     patch:[3,'周辺の応力から節点応力を推定中'],zz:[3,'要素ごとの誤差を推定中'],
-    display:[4,'結果を表示中']
+    display:[4,'解析が完了しました']
   };
-  let timer=null, prefix='';
-  function update({stage,done=0,total=0}){
+  let timer=null, prefix='', milestone=0, batch=0;
+  let ordinary;
+  const paired=['準備','比較元','現在','結果','完了'];
+  function update({stage,done=0}){
     const [index,title]=stages[stage], track=$('analysisTrack');
-    const step=StudentUI?.progress[index];
-    const label=prefix+(step?.message??title);
+    // A comparison may run two complete solves, and repeat one to match element types.
+    const next=batch && index<4 ? (batch===2 && index===3 ? 3 : batch) : index;
+    milestone=Math.max(milestone,next);
+    const final=milestone===4;
+    let message=StudentUI?StudentUI.progress[milestone].message:title;
+    if(StudentUI&&batch&&!final)message=milestone===3?'結果をまとめています':'解析しています';
+    const label=final?message:prefix+message;
     if($('analysisStage').textContent!==label)$('analysisStage').textContent=label;
-    const percent=total?Math.floor(100*done/total):null;
-    const count=StudentUI?(index+1)+' / '+StudentUI.progress.length:stage==='iterate'?'反復 '+done.toLocaleString()+' 回':
-      percent!==null?percent+'%':'';
-    $('analysisCount').textContent=count;
-    track.setAttribute('aria-valuetext',step?count+' '+step.name+'　'+label:label+' '+count);
-    if(StudentUI)track.setAttribute('aria-valuenow',index+1);
-    else if(total)track.setAttribute('aria-valuenow',percent);
-    else track.removeAttribute('aria-valuenow');
-    track.style.setProperty('--done',total?percent+'%':'');
+    const count=!StudentUI&&stage==='iterate'?'反復 '+done.toLocaleString()+' 回':(milestone+1)+' / 5';
+    if($('analysisCount').textContent!==count)$('analysisCount').textContent=count;
+    track.setAttribute('aria-valuetext',label+' '+count);
+    track.setAttribute('aria-valuenow',milestone+1);
     track.dataset.stage=stage;
     Array.from(track.children).forEach((node,i)=>{
-      node.className=i<index?'passed':i>index?'':total?'current':'current busy';
+      const state=i<milestone?'passed':i>milestone?'':final?'current passed':'current busy';
+      if(node.className!==state)node.className=state;
     });
   }
-  function part(title){
+  function part(title,comparisonStep=0){
     prefix=title?title+'　':'';
+    batch=comparisonStep;
+    ordinary??=Array.from($('analysisTrack').children,node=>node.textContent);
+    const names=batch?paired:ordinary;
+    Array.from($('analysisTrack').children).forEach((node,i)=>{node.textContent=names[i];});
     update({stage:'prepare'});
   }
   function begin(start){
+    milestone=0;
+    $('analysisTrack').setAttribute('aria-valuemin','1');
+    $('analysisTrack').setAttribute('aria-valuemax','5');
     if(StudentUI){
       StudentUI.beginAnalysis();
       $('run').textContent='解析中…';
-      $('analysisTrack').setAttribute('aria-valuemin','1');
-      $('analysisTrack').setAttribute('aria-valuemax',String(StudentUI.progress.length));
     }
     if(!StudentUI){$('brickCompare').disabled=true;$('meshReview').inert=true;}
     $('run').disabled=true;$('adaptiveStudy').inert=true;
@@ -47714,6 +47928,7 @@ $('analysisMode').onchange=()=>{
   if(StudentUI&&!PracticeSession.active){Classroom.changed();Recovery.save();}
   resetAnalysis('解析モードを「'+Model.analysisModes[Model.analysisMode].label+'」に変更しました。');
 };
+if(!StudentUI)$('solver').add(new Option('直接法（接触部を縮約・試験）','schur'));
 $('solver').onchange=()=>resetAnalysis('解析方法を変更しました。');
 if(!StudentUI){
   $('brickForm').onchange=()=>resetAnalysis('要素方式を変更しました。');
@@ -47739,12 +47954,12 @@ async function runAnalysis(confirmed){
       refResult.requestedFormulation!==SolverUI.formulation()||refResult.requestedMethod!==$('solver').value||
       (refResult.requestedMethod==='auto'&&refResult.budgetBytes!==SolverUI.budget()));
     if(compare){
-      SolverUI.part('比較元 1/2');
+      SolverUI.part('比較元 1/2',1);
       const r=await calculate(reference,step);
       if(myJob!==job)return;
       r.seconds=null;refResult=r;
     }
-    SolverUI.part(compare?'現在 2/2':'');
+    SolverUI.part(compare?'現在 2/2':'',compare?2:0);
     let r=await calculate(design,step);if(myJob!==job)return;
     // Protection for irregular geometry only detectable after meshing.
     if(refResult&&SolverUI.formulation()==='auto'&&refResult.formulation!==r.formulation){
@@ -47758,13 +47973,13 @@ async function runAnalysis(confirmed){
         if(myJob!==job)return;
       }
     }
-    SolverUI.update({stage:'display'});
     result=r;displayResults();render();
+    SolverUI.update({stage:'display'});
     await nextFrame();await nextFrame();if(myJob!==job)return;
     r.seconds=(performance.now()-start)/1000;displayResults();
     if(Workspace.mode==='strength')window.scrollTo(0,0);
     if(StudentUI){AnalysisRecord.capture(r);StudentUI.finish();}
-    else status('解析完了　'+r.seconds.toFixed(2)+' 秒 ・ '+SolverUI.name(r.method)+' ・ '+r.elements.toLocaleString()+' 要素 ・ '+(r.reused?(r.factorReused?'分解済み因子を再利用':'剛性行列を再利用'):'初回計算'));
+    else status('解析完了　'+r.seconds.toFixed(2)+' 秒 ・ '+SolverUI.name(r.method)+' ・ '+r.elements.toLocaleString()+' 要素 ・ '+(r.responseReused?'荷重に合わせて変位を再利用':r.reused?(r.factorReused?'分解済み因子を再利用':'剛性行列を再利用'):'初回計算'));
   }catch(e){
     if(myJob===job){
       status(e.message,true);
