@@ -35037,14 +35037,18 @@ const View = (() => {
   }
   // The exaggerated deformation can bend a face across several elements.
   // Rasterize its triangles with a depth buffer instead of a box silhouette.
-  // Reuse one layer for both views to avoid allocating a full bitmap per turn.
-  // Face ids for the full set of parts and section faces exceed 8 bits.
-  let layer,pixels,depth,patch,faceIds;
+  // Keep the final image separate for each comparison panel. Only scratch
+  // arrays that the browser never reads may be shared between draws.
+  const stressImages=new WeakMap();
+  let depth,patch,faceIds;
   function drawStress(ctx,m,result,opts,point,ratio,colors){
     const {width,height}=ctx.canvas;
-    if(!layer || layer.width!==width || layer.height!==height){
-      layer=document.createElement('canvas');layer.width=width;layer.height=height;
-      pixels=layer.getContext('2d').createImageData(width,height);
+    let pixels=stressImages.get(ctx.canvas);
+    if(!pixels||pixels.width!==width||pixels.height!==height){
+      pixels=ctx.createImageData(width,height);
+      stressImages.set(ctx.canvas,pixels);
+    }
+    if(depth?.length!==width*height){
       depth=new Float32Array(width*height);
       faceIds=new Uint16Array(width*height);
     }
@@ -35120,9 +35124,9 @@ const View = (() => {
       }
       if(band)paint.run(start,y,width-start,band);
     }
-    layer.getContext('2d').putImageData(pixels,0,0);
-    ctx.save();ctx.resetTransform();ctx.drawImage(layer,0,0);ctx.restore();
-
+    // Already in device pixels. Write before overlays, with no deferred
+    // drawImage read from a canvas reused by the other design.
+    ctx.putImageData(pixels,0,0);
     paint?.fill();
     function triangle(a,b,c,rgb,faceId,sa,sb,sc){
       const dx=b[0]-a[0],dy=b[1]-a[1],ex=c[0]-a[0],ey=c[1]-a[1];
