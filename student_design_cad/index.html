@@ -2347,8 +2347,11 @@ body:has(#printPreview[open]){overflow:hidden}
 #glbBlocked,#glbIssues,#glbReplace{padding:9px 10px;border-radius:6px;background:#fff3de;color:#804210}
 #glbBlocked,#glbIssues{margin:0 0 10px;font-size:13px}
 #glbBlocked{background:#ffefea;color:#8c3219}
-#glbIssues{margin-top:8px;max-height:110px;overflow:auto}
+#glbIssues{margin-top:8px;max-height:160px;overflow:auto}
 #glbIssues p+p{margin-top:6px}
+#glbIssues p:has(button){display:flex;align-items:center;justify-content:space-between;gap:5px}
+#glbDialog #glbIssues button{flex:none;font-size:13px;min-height:36px;padding-inline:7px}
+#glbDialog #glbIssues button[aria-pressed=true]{background:#1164ab;color:#fff}
 #glbPolicy{margin:8px 0;color:var(--glb-muted);font-size:13px}
 #glbAllLabel{border-top:1px solid var(--border);padding:0 4px}
 #glbChosen{margin-left:auto}
@@ -2363,8 +2366,8 @@ body:has(#printPreview[open]){overflow:hidden}
 #glbSplitLabel{font-size:14px;padding:8px 4px;font-weight:600}
 #glbCountNote{font-size:13px;padding:8px 10px;background:#edf5ff;border-left:3px solid var(--ui);color:#194878}
 .glbActions{margin-top:10px}
-#glbDialog :is(#glbProceed,#glbApply,#glbSetup,#glbToStrength){flex:1;background:var(--ui);color:#fff;border-color:var(--ui);min-height:44px}
-#glbDialog :is(#glbProceed,#glbApply,#glbToStrength):disabled{opacity:.48;cursor:default}
+#glbDialog :is(#glbProceed,#glbApply){flex:1;background:var(--ui);color:#fff;border-color:var(--ui);min-height:44px}
+#glbDialog :is(#glbProceed,#glbApply):disabled{opacity:.48;cursor:default}
 #glbConfirm p{margin:12px 0}
 #glbCounts{font-weight:650;color:var(--ui)}
 #glbSettingsHint{font-size:13px;line-height:1.5;margin-bottom:8px;color:var(--glb-muted)}
@@ -2377,34 +2380,7 @@ body:has(#printPreview[open]){overflow:hidden}
   #glbTransfer{padding:10px 12px}
 }
 
-#glbDialog #glbSetup{width:100%;margin-top:10px}
-#glbDialog #glbApply{background:white;color:var(--ui)}
-#glbDialog #glbStrength h3{margin:0}
-#glbStrengthSummary,#glbLimit,#glbRestriction{font-size:13px;color:var(--glb-muted);margin-top:5px}
-#glbStrength{--rest:#1769b2;--load:#af470c}
-.glbTargets,.glbForceRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
-#glbPickRest,#glbRestraint{--mark:var(--rest)}
-#glbPickLoad,#glbLoading{--mark:var(--load)}
-#glbDialog .glbTargets button{font-size:13px;padding:4px;color:var(--mark);border-color:var(--mark)}
-#glbDialog .glbTargets button[aria-pressed=true]{background:var(--mark);color:white}
-.glbCondition{display:grid;grid-template-columns:2.4em minmax(0,1fr);gap:5px;align-items:center;margin-top:8px}
-.glbCondition b{color:var(--mark);font-size:13px}
-.glbCondition select,.glbCondition span{grid-column:2}
-#glbDeskCount{font-size:13px;color:var(--rest)}
-#glbTransfer .glbForceRow label{display:grid;gap:2px;font-size:13px}
-#glbStrength :is(select,input){width:100%;min-width:0;padding:5px;min-height:38px;font-size:14px;border:1px solid var(--border);border-radius:5px;background:white;color:inherit}
-#glbReady{padding:7px 9px;font-size:13px;border-radius:5px;background:#e6f6ef;color:#185d49;margin-top:8px}
-#glbReady.problem{background:#fff3de;color:#804210}
-#glbDialog:has(#glbStrength:not([hidden])) .glbHint{display:none}
-#glbPickHint{padding:10px 6px;text-align:center;color:var(--glb-muted);font-size:13px}
-@media(max-width:780px){
-  #glbPickHint{padding:6px}
-  #glbDialog:has(#glbStrength:not([hidden])) .glbScene{height:clamp(140px,18dvh,235px)}
-  #glbDialog:has(#glbStrength:not([hidden])) #glbNote{display:none}
-  .glbForceRow,.glbTargets{margin-block:6px}
-  #glbStrength .glbActions{margin-top:6px}
-  #glbStrength :is(select,input){min-height:36px}
-}
+
 @media(max-width:550px){
   #glbDialog .glbTabs button{font-size:13px}
 }
@@ -5386,7 +5362,7 @@ body[data-stress-panel] .materialReport{scroll-margin-block-start:calc(var(--chr
         <canvas id="glbCanvas" tabindex="0" aria-label="GLBの立体。矢印キーで回転、プラスとマイナスで拡大縮小、Homeで全体表示"></canvas>
         <svg id="glbAxes" viewBox="-45 -45 90 90" aria-hidden="true"></svg>
       </div>
-      <p id="glbPickHint" hidden></p>
+
       <p class="glbHint" id="glbCutView" hidden>分割プレビュー　ドラッグで回転</p>
       <p class="glbHint">タップで部材を選択　ドラッグで回転　<span>ホイール・</span>ピンチで拡大縮小<span>　右ドラッグ・2本指で移動</span></p>
     </div>
@@ -5409,7 +5385,7 @@ body[data-stress-panel] .materialReport{scroll-margin-block-start:calc(var(--chr
         </div>
         <div class="glbSettings">
           <h3>書き出し時の設定</h3>
-          <p id="glbSettingsHint" hidden>設定を変更すると、接合の選択と支え・荷重の入力がリセットされます。</p>
+          <p id="glbSettingsHint" hidden>設定を変更すると、接合の選択がリセットされます。</p>
           <label>上方向<select id="glbUp"><option value="y">Y軸</option><option value="z">Z軸</option></select></label>
           <label>単位<select id="glbUnit"><option value="1000">m（標準）</option><option value="1">mm</option><option value="10">cm</option><option value="25.4">インチ</option></select></label>
           <label>縮尺<select id="glbScale"><option value="1">1/1（等倍）</option><option value="2">1/2</option><option value="5">1/5</option><option value="10">1/10</option><option value="20">1/20</option><option value="50">1/50</option><option value="100">1/100</option></select></label>
@@ -5453,7 +5429,7 @@ body[data-stress-panel] .materialReport{scroll-margin-block-start:calc(var(--chr
         </div>
         <div id="glbCutBar" aria-hidden="true"></div>
         <p id="glbCutResult" role="status"></p>
-        <p class="glbCutNote">分割や取り消しの後は、接合・支え・荷重を設定し直してください。</p>
+        <p class="glbCutNote">分割や取り消しの後は、接合を選び直してください。</p>
         <div class="glbActions">
           <button type="button" id="glbCutCancel">キャンセル</button>
           <button type="button" id="glbCutApply">分割を確定</button>
@@ -5473,13 +5449,13 @@ body[data-stress-panel] .materialReport{scroll-margin-block-start:calc(var(--chr
           </div>
         </div>
         <div id="glbConfirm" hidden>
-          <h3>作業台への変換</h3>
+          <h3>変換内容の確認</h3>
           <p id="glbCounts"></p>
           <p id="glbCountNote">元のCADと部材数が合っているか確認してください。複数の部材が1つにまとまった場合は「部材一覧」で分割できます。</p>
           <p id="glbTypes"></p>
           <label>作品の材料<select id="glbMaterial" aria-label="変換後の材料"></select></label>
-          <p>色から材料を決めることはできません。部品ごとの材料と向きは変換後の「強度評価」で確認してください。</p>
-          <p>最長辺を木目方向と仮定します。分割後に最長辺が複数ある場合は、分割前の木目方向を優先します。接合方法は変換後に「接合設定」で変更できます。</p>
+          <p>作業台で形と接合を確認してから「強度評価」に進みます。</p>
+          <p>色から材料は判別できません。木目は加工前の長手方向から推定します。「強度評価」で材料と木目の向きを確認してください。</p>
           <p id="glbReplace"></p>
           <fieldset id="glbCarry" hidden>
             <legend>新しい作品に引き継ぐ情報</legend>
@@ -5489,38 +5465,7 @@ body[data-stress-panel] .materialReport{scroll-margin-block-start:calc(var(--chr
           </fieldset>
           <div class="glbActions">
             <button type="button" id="glbBack">戻る</button>
-            <button type="button" id="glbApply">作業台に変換</button>
-          </div>
-          <button type="button" id="glbSetup">支えと荷重を設定して解析へ</button>
-          <p id="glbRestriction" hidden></p>
-        </div>
-        <div id="glbStrength" hidden>
-          <h3>強度シミュレーションの条件</h3>
-          <p id="glbStrengthSummary"></p>
-          <div class="glbTargets" role="group" aria-label="立体で選ぶ面">
-            <button id="glbPickRest" type="button">固定する面</button>
-            <button id="glbPickLoad" type="button">力をかける面</button>
-          </div>
-          <div class="glbCondition" id="glbRestraint">
-            <b>固定</b>
-            <select id="glbRestPart" aria-label="固定する部材"></select>
-            <select id="glbRestFace" aria-label="固定する面"></select>
-            <span id="glbDeskCount"></span>
-          </div>
-          <div class="glbCondition" id="glbLoading">
-            <b>荷重</b>
-            <select id="glbLoadPart" aria-label="力をかける部材"></select>
-            <select id="glbLoadFace" aria-label="力をかける面"></select>
-          </div>
-          <div class="glbForceRow">
-            <label>向き<select id="glbDirectionOfForce"></select></label>
-            <label>面全体の力（N）<input id="glbForce" type="number" inputmode="decimal" step="any" required aria-describedby="glbLimit"></label>
-          </div>
-          <p id="glbLimit"></p>
-          <p id="glbReady" role="status"></p>
-          <div class="glbActions">
-            <button type="button" id="glbConditionsBack">戻る</button>
-            <button type="button" id="glbToStrength">変換して解析画面へ</button>
+            <button type="button" id="glbApply">作業台に配置</button>
           </div>
         </div>
       </div>
@@ -5675,6 +5620,193 @@ function identifyGlbMembers(xyz,instances){
     return {center,size:[first,...rest].map(k=>size[k]),axes:[x,y,cross(x,y)],grainTie:leaders.length>1};
   }
 
+  // After shell validation, look for two congruent caps joined by straight
+  // walls. Reject holes (multiple loops), bevels and partial-depth pockets.
+  function prism(faces,box){
+    if(faces.length<8||faces.length>4096)return null;
+    const span=Math.max(...box.extent),eps=span*2e-6;
+    const triangles=faces.map(t=>{
+      const n=normal(t),area=length(n)/2;
+      return {n,area,points:[0,3,6].map(j=>sub(at(t*9+j),box.center))};
+    });
+    if(!span||triangles.some(t=>!(t.area>0)))return null;
+    const choices=[];
+    for(const {n} of triangles.slice().sort((a,b)=>b.area-a.area)){
+      const v=positive(unit(n));
+      if(!choices.some(u=>length(cross(u,v))<1e-4))choices.push(v);
+      if(choices.length===8)break;
+    }
+    for(const dir of choices){
+      const candidate=extrusion(dir);
+      if(candidate)return candidate;
+    }
+    return null;
+
+    function extrusion(dir){
+      const sum=[0,0,0];
+      for(const {n,area} of triangles)if(length(cross(dir,n))<area*.0002){
+        const sign=Math.sign(dot(n,dir));
+        for(let k=0;k<3;k++)sum[k]+=sign*n[k];
+      }
+      const axis=unit(sum);
+      let lo=Infinity,hi=-Infinity;
+      for(const t of triangles)for(const p of t.points){
+        const h=dot(axis,p);lo=Math.min(lo,h);hi=Math.max(hi,h);
+      }
+      const thickness=hi-lo;
+      if(!(thickness>eps*10))return;
+      const caps=[new Map(),new Map()],areas=[0,0],walls=[];
+      let volume=0;
+      for(const {points,n,area} of triangles){
+        volume+=dot(n,points[0])/6;
+        const side=[lo,hi].findIndex(h=>points.every(p=>Math.abs(dot(axis,p)-h)<=eps));
+        if(side<0){
+          if(Math.abs(dot(axis,n))>area*.0002)return;
+          walls.push({points,area});continue;
+        }
+        const edges=caps[side];
+        areas[side]+=area;
+        for(const [i,p] of points.entries()){
+          const q=points[(i+1)%3],a=p.join(),b=q.join();
+          if(!edges.delete(b+';'+a))edges.set(a+';'+b,[a,b,p]);
+        }
+      }
+      // The oriented boundary of each cap must be exactly one simple loop.
+      function loop(edges){
+        if(edges.size<3||edges.size>256)return;
+        const next=new Map();
+        for(const [a,b,p] of edges.values())next.set(a,{b,p});
+        if(next.size!==edges.size)return;
+        const start=next.keys().next().value,ring=[];
+        let key=start;
+        do{
+          const e=next.get(key);
+          if(!e)return;
+          ring.push(e.p);next.delete(key);key=e.b;
+        }while(key!==start);
+        if(next.size)return;
+        // Remove collinear vertices introduced by face triangulation.
+        for(let i=0;i<ring.length&&ring.length>3;){
+          const a=ring[(i+ring.length-1)%ring.length],b=ring[i],c=ring[(i+1)%ring.length];
+          const u=sub(b,a),v=sub(c,b);
+          if(dot(u,v)>0&&length(cross(u,v))<=eps*length(sub(c,a))){
+            ring.splice(i,1);i=0;
+          }else i++;
+        }
+        if(ring.length<=128)return ring;
+      }
+      const [ring,back]=caps.map(loop);
+      if(!ring||!back||ring.length!==back.length)return;
+      const n=ring.length,start=back.findIndex(q=>length(cross(sub(q,ring[0]),axis))<=eps);
+      if(start<0||ring.some((p,i)=>length(cross(sub(p,back[(start+n-i)%n]),axis))>eps))return;
+      const edges=ring.map((a,i)=>{
+        const v=sub(ring[(i+1)%n],a);
+        return {a,v,d:length(v),area:0};
+      });
+      const area=Math.abs(edges.reduce((s,{a,v})=>s+dot(axis,cross(a,v)),0))/2;
+      if(!(area>eps*span)||areas.some(x=>Math.abs(x/area-1)>1e-5)||
+        Math.abs(Math.abs(volume)/(thickness*area)-1)>1e-5)return;
+      const turn=(e,p)=>dot(axis,cross(e.v,sub(p,e.a)))/e.d;
+      for(const [i,e] of edges.entries()){
+        if(e.d<=eps)return;
+        for(let j=i+2;j<n;j++){
+          if(!i&&j===n-1)continue;
+          const f=edges[j];
+          const apart=(a,b,k)=>turn(a,b.a)*turn(a,ring[(k+1)%n])>eps*eps;
+          if(!apart(e,f,j)&&!apart(f,e,i)){
+            const disjoint=(a,b,k)=>{
+              const x=dot(a.v,sub(b.a,a.a))/a.d,y=dot(a.v,sub(ring[(k+1)%n],a.a))/a.d;
+              return Math.max(x,y)<-eps||Math.min(x,y)>a.d+eps;
+            };
+            if(!disjoint(e,f,j)&&!disjoint(f,e,i))return;
+          }
+        }
+      }
+      for(const wall of walls){
+        const side=edges.find(e=>wall.points.every(p=>{
+          const u=dot(e.v,sub(p,e.a))/e.d;
+          return u>=-eps&&u<=e.d+eps&&Math.abs(turn(e,p))<=eps;
+        }));
+        if(!side)return;
+        side.area+=wall.area;
+      }
+      if(edges.some(e=>Math.abs(e.area-e.d*thickness)>eps*(e.d+thickness)*2))return;
+      // Do not reinterpret a sheared section as a long, thick extrusion.
+      for(const e of edges){
+        const distances=ring.map(p=>turn(e,p));
+        if(Math.max(...distances)-Math.min(...distances)<thickness-eps)return;
+      }
+      return {axis,thickness,ring,mid:(hi+lo)/2,eps};
+    }
+  }
+
+  // Only a hull edge can support the minimum-area enclosing rectangle.
+  // Include chord directions across concave notches by using the convex hull.
+  function blank({axis,thickness,ring,mid,eps},box){
+    const first=unit(cross(axis,Math.abs(axis[0])<.8?[1,0,0]:[0,1,0]));
+    const second=cross(axis,first);
+    const sorted=ring.slice().sort((p,q)=>dot(sub(p,q),first)||dot(sub(p,q),second));
+    function chain(list){
+      const stack=[];
+      for(const p of list){
+        while(stack.length>1){
+          const a=stack.at(-2),b=stack.at(-1);
+          if(dot(axis,cross(sub(b,a),sub(p,a)))>0)break;
+          stack.pop();
+        }
+        stack.push(p);
+      }
+      return stack.slice(0,-1);
+    }
+    const hull=chain(sorted).concat(chain(sorted.reverse()));
+    const range=v=>{
+      const values=ring.map(p=>dot(p,v)),lo=Math.min(...values),hi=Math.max(...values);
+      return {lo,size:hi-lo,center:(lo+hi)/2};
+    };
+    let best;
+    for(const [i,p] of hull.entries()){
+      const edge=sub(hull[(i+1)%hull.length],p);
+      const v=positive(unit(cross(axis,edge))),u=positive(cross(v,axis));
+      let x=u,y=v,w=range(u),h=range(v);
+      const tie=Math.abs(w.size-h.size)<=eps;
+      if(tie?dominant(y)<dominant(x):h.size>w.size){
+        [x,y]=[y,x];[w,h]=[h,w];
+      }
+      const area=w.size*h.size,perimeter=w.size+h.size;
+      // Equivalent rectangles may be supported by a 2 mm cut end or an
+      // entire 600 mm edge. The latter is the better angular reference.
+      const tol=eps*perimeter,span=length(edge);
+      if(!best||area<best.area-tol||Math.abs(area-best.area)<=tol&&
+        (perimeter<best.perimeter-eps||Math.abs(perimeter-best.perimeter)<=eps&&
+          (span>best.span+eps||Math.abs(span-best.span)<=eps&&
+            (dominant(x)<dominant(best.x)||dominant(x)===dominant(best.x)&&x.join()<best.x.join())))){
+        best={area,perimeter,x,y,tie,span};
+      }
+    }
+    if(!best)return null;
+    const {x,y,tie}=best;
+    // Estimate each repeated ordinate once before testing blank dimensions.
+    // Bound the total spread by coordinate precision, without chaining.
+    const precision=Math.min(eps,Math.max(...box.extent.map((d,k)=>Math.abs(box.center[k])+d/2))*2**-22);
+    function fitCoordinates(axis){
+      const values=ring.map(p=>dot(p,axis));
+      const order=values.map((_,i)=>i).sort((i,j)=>values[i]-values[j]);
+      for(let i=0;i<order.length;){
+        let j=i+1,sum=values[order[i]];
+        while(j<order.length&&values[order[j]]-values[order[i]]<=precision)sum+=values[order[j++]];
+        const mean=sum/(j-i);
+        while(i<j)values[order[i++]]=mean;
+      }
+      const lo=Math.min(...values),hi=Math.max(...values);
+      return {coords:values.map(v=>v-lo),center:(hi+lo)/2,size:hi-lo};
+    }
+    const w=fitCoordinates(x),h=fitCoordinates(y);
+    const center=box.center.map((v,k)=>v+x[k]*w.center+y[k]*h.center+axis[k]*mid);
+    // Coordinates use the same datum as a native "keep outline" operation.
+    const outline=ring.map((_,i)=>[w.coords[i],h.coords[i]]);
+    return {center,size:[w.size,h.size,thickness],axes:[x,y,cross(x,y)],grainTie:tie,outline};
+  }
+
   // Weld only exact coordinate matches. A small gap or overlap is meaningful.
   // A four-way edge may bound a pair of coincident faces. Keep the two
   // surfaces separate even if they use the same diagonal.
@@ -5768,20 +5900,57 @@ function identifyGlbMembers(xyz,instances){
     return [...groups.values()];
   }
 
-  // A separate shell inside a box may describe an internal void. It cannot
-  // safely be presented as another board. Test containment in the box axes.
+  // A closed shell entirely inside a blank may describe a void. For a
+  // notched board, also check whether any retained material can reach it.
   function nested({frame:outer},inner){
     const delta=sub(inner.center,outer.center);
-    return outer.axes.every((v,k)=>{
+    if(!outer.axes.every((v,k)=>{
       const reach=inner.axes.reduce((r,u,j)=>r+Math.abs(dot(v,u))*inner.size[j],0);
       return 2*Math.abs(dot(v,delta))+reach<=outer.size[k]*(1+1e-6);
-    });
+    }))return false;
+    if(!outer.outline)return true;
+
+    // Project the inner box onto the outline. Its silhouette is bounded
+    // by a pair of parallel lines for each nonzero projected box axis.
+    const [x,y]=outer.axes;
+    const axes=inner.axes.map(u=>[dot(x,u),dot(y,u)]);
+    const tol=Math.min(Math.max(...outer.size)*1e-6,Math.min(...inner.size)*1e-4);
+    const bands=[];
+    for(const [u,v] of axes){
+      const len=Math.hypot(u,v);
+      if(len<1e-10)continue;
+      const project=([a,b])=>(a*v-b*u)/len;
+      const half=axes.reduce((r,w,j)=>r+Math.abs(project(w))*inner.size[j]/2,0);
+      bands.push({project,limit:half-tol});
+    }
+    const cx=outer.size[0]/2+dot(delta,x),cy=outer.size[1]/2+dot(delta,y);
+    const points=outer.outline.map(([a,b])=>[a-cx,b-cy]);
+    // If no contour segment enters the open silhouette, its centre tells
+    // which side of the outline it occupies. Touching is allowed.
+    let inside=false;
+    for(const [i,p] of points.entries()){
+      const q=points[(i+1)%points.length];
+      if((p[1]>0)!==(q[1]>0)&&p[0]+p[1]*(q[0]-p[0])/(p[1]-q[1])>0)inside=!inside;
+      let lo=0,hi=1;
+      for(const {project,limit} of bands){
+        const a=project(p),b=project(q);
+        if(Math.min(a,b)>=limit||Math.max(a,b)<=-limit){hi=0;break;}
+        if(a===b)continue;
+        const s=(-limit-a)/(b-a),t=(limit-a)/(b-a);
+        lo=Math.max(lo,Math.min(s,t));hi=Math.min(hi,Math.max(s,t));
+        if(lo>=hi)break;
+      }
+      if(lo<hi)return true;
+    }
+    return inside;
   }
   for(const {start,end,name,node} of instances){
     const groups=shells(start,end);
     const recovered=groups?.map(faces=>{
       const box=bounds(faces);
-      return {faces,box,frame:fit(faces,box)};
+      const frame=fit(faces,box);
+      const section=!frame&&prism(faces,box);
+      return {faces,box,frame:frame||(section?blank(section,box):null)};
     });
     if(!recovered||recovered.length>1&&(recovered.some(r=>!r.frame)||
         recovered.some(a=>recovered.some(b=>a!==b&&nested(a,b.frame))))){
@@ -6046,43 +6215,35 @@ function faceColor(id,axis,high){
     if(Math.abs(dot)>.99)return member.palette[2*i+(dot>0?high:1-high)];
   }
 }
-// The depth buffer identifies an actual visible triangle. Map its centroid
-// to the nearest of the six blank faces, independent of triangle winding.
-let faceMap,faceVersion;
-function mapFaces({frames,zUp,frameVersion}){
-  if(faceMap&&faceVersion===frameVersion)return;
-  const {xyz,owner,members,origin,span}=model;
-  faceMap=new Uint8Array(owner.length);faceVersion=frameVersion;
-  const centers=members.map(m=>m.frame.center.map((v,k)=>(v-origin[k])/span));
-  for(let t=0;t<owner.length;t++){
-    const id=owner[t],c=centers[id],{axes,size}=frames[id];
-    const j=t*9;
-    const x=(xyz[j]+xyz[j+3]+xyz[j+6])/3-c[0];
-    const y=(xyz[j+1]+xyz[j+4]+xyz[j+7])/3-c[1];
-    const z=(xyz[j+2]+xyz[j+5]+xyz[j+8])/3-c[2];
-    let best=-1;
-    for(let k=0;k<3;k++){
-      const v=axes[k],d=(v[0]*x+v[1]*(zUp?z:y)+v[2]*(zUp?-y:z))/size[k];
-      if(Math.abs(d)>best){best=Math.abs(d);faceMap[t]=2*k+Number(d>0);}
-    }
-  }
-}
-function render({width:w,height:h,axes,zoom,panX,panY,selected=-1,pair,solo=false,marks}){
-  if(marks)mapFaces(marks);
+function render({width:w,height:h,axes,zoom,panX,panY,selected=-1,pair,solo=false}){
   const {xyz,colors,owner}=model;
   const [right,up,view]=axes;
   const excluded=id=>pair?!pair.includes(id):solo&&id!==selected;
-  let left=Infinity,bottom=Infinity,top=-Infinity,rightmost=-Infinity;
+  // A fixed 3D pivot and radius keep the physical scale constant during
+  // rotation. Recompute only when the visible set or geometry changes.
+  const focus=pair?'pair'+pair:solo?'solo'+selected:'all';
+  if(model.camera?.focus!==focus){
+    const lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity);
+    for(let i=0;i<xyz.length;i+=3){
+      if(excluded(owner[Math.floor(i/9)]))continue;
+      for(let k=0;k<3;k++){
+        lo[k]=Math.min(lo[k],xyz[i+k]);hi[k]=Math.max(hi[k],xyz[i+k]);
+      }
+    }
+    const center=lo.map((v,k)=>(v+hi[k])/2);
+    const diameter=Math.hypot(...hi.map((v,k)=>v-lo[k]));
+    model.camera={focus,center,diameter};
+  }
+  const {center,diameter}=model.camera;
   for(let i=0;i<xyz.length;i+=3){
     if(excluded(owner[Math.floor(i/9)]))continue;
-    const x=xyz[i],y=xyz[i+1],z=xyz[i+2];
-    const u=right[0]*x+right[1]*y+right[2]*z,v=up[0]*x+up[1]*y+up[2]*z;
-    left=Math.min(u,left);rightmost=Math.max(u,rightmost);
-    bottom=Math.min(v,bottom);top=Math.max(v,top);
-    screen[i]=u;screen[i+1]=v;screen[i+2]=view[0]*x+view[1]*y+view[2]*z;
+    const x=xyz[i]-center[0],y=xyz[i+1]-center[1],z=xyz[i+2]-center[2];
+    screen[i]=right[0]*x+right[1]*y+right[2]*z;
+    screen[i+1]=up[0]*x+up[1]*y+up[2]*z;
+    screen[i+2]=view[0]*x+view[1]*y+view[2]*z;
   }
-  const scale=.78*zoom*Math.min(w/Math.max(1e-8,rightmost-left),h/Math.max(1e-8,top-bottom));
-  const cx=w*(.5+panX)-scale*(left+rightmost)/2,cy=h*(.5+panY)+scale*(top+bottom)/2;
+  const scale=.92*zoom*Math.min(w,h)/Math.max(1e-8,diameter);
+  const cx=w*(.5+panX),cy=h*(.5+panY);
   const pixels=new Uint8ClampedArray(w*h*4);
   if(depth?.length!==w*h)depth=new Float32Array(w*h);
   if(visible?.length!==w*h)visible=new Uint32Array(w*h);
@@ -6101,12 +6262,7 @@ function render({width:w,height:h,axes,zoom,panX,panY,selected=-1,pair,solo=fals
     const shade=.65+.37*light;
     const j=i/3;
     let r=colors[j]*shade,g=colors[j+1]*shade,b=colors[j+2]*shade;
-    if(marks){
-      const face=faceMap[i/9];
-      if(member===marks.load&&face===marks.face){r=255*shade;g=119*shade;b=27*shade;}
-      else if(marks.rests[member]===face){r=28*shade;g=134*shade;b=248*shade;}
-      else{r=100+r*.52;g=110+g*.52;b=124+b*.52;}
-    }else if(pair){
+    if(pair){
       if(member===pair[0]){r=26*shade;g=146*shade;b=246*shade;}
       else{r=244*shade;g=152*shade;b=57*shade;}
     }else if(selected>=0&&!solo){
@@ -6141,15 +6297,15 @@ function render({width:w,height:h,axes,zoom,panX,panY,selected=-1,pair,solo=fals
 self.onmessage=({data})=>{
   try{
     if(data.buffer){
-      source=model=readGlb(data.buffer);faceMap=null;
+      source=model=readGlb(data.buffer);
       screen=new Float64Array(model.xyz.length);
       self.postMessage({extent:model.extent,count:model.count,members:model.members});
     }else if(data.pick!==undefined){
       const t=(visible?.[data.pick]||0)-1;
-      self.postMessage({picked:t<0?-1:model.owner[t],face:faceMap?.[t]});
+      self.postMessage({picked:t<0?-1:model.owner[t]});
     }else{
       if(data.layout!==undefined){
-        model=layout(data.layout,data.draft);faceMap=null;
+        model=layout(data.layout,data.draft);
         screen=new Float64Array(model.xyz.length);
       }
       const pixels=render(data);
@@ -8516,6 +8672,15 @@ const Model = (() => {
   const hasPanel=m=>!!m?.materialSet&&m.parts.some(b=>material(m,b).panel);
   const mapped=m=>hasPanel(m)||advanced(m)||!!m?.parts.some(b=>special(b)||round(b)||b.operations&&CutSolid.has(b))||
     !!m?.joints?.some(j=>j.spring||j.flex&&Slip.active(m,j).length);
+  // Area loads and supports use face IDs, including on saved projects.
+  // An outline may remove a whole face without changing the stock size.
+  function areaFaces(b){
+    return b?.operations&&CutSolid.outlined(b)?CutSolid.outerFaces(b).map(f=>f.id):[0,1,2,3,4,5];
+  }
+  function areaIssue(b,face,load){
+    if(!b||areaFaces(b).includes(face))return '';
+    return b.name+'の'+(load?'荷重':'支え')+'を設定した面が加工でなくなりました。面を選び直してください。';
+  }
   function ready(m) {
     inspect(m);
     if(!m.parts.length) throw Error("まず部材を追加してください。");
@@ -8525,6 +8690,14 @@ const Model = (() => {
     }
     checkOverlap(m);
     if(m.load.kind==='none'&&!m.density)throw Error('荷重を追加するか、自重をオンにしてください。');
+    for(const l of loads(m))if(l.kind==='area'){
+      const issue=areaIssue(m.parts.find(b=>b.id===l.part),l.face,true);
+      if(issue)throw Error(issue);
+    }
+    for(const s of supports(m))if(s.part!=='desk'&&supportScope(s)==='area'){
+      const issue=areaIssue(m.parts.find(b=>b.id===s.part),s.face,false);
+      if(issue)throw Error(issue);
+    }
     for(const l of loads(m))if(faceLoad(l)&&l.kind!=='none'){
       const problem=BodyMesh.normalIssue(m.parts.find(b=>b.id===l.part),l);
       if(problem)throw Error(problem);
@@ -8546,7 +8719,8 @@ const Model = (() => {
   function checkSupport(m){
     const rooted=new Set(m.parts.filter(b=>supportFace(m,b)>=0).map(b=>b.id));
     if(m.support.part==="desk"){
-      if(m.parts.some(b=>(special(b)||round(b)?Solid.shape(b).lo[1]:b.p[1])< -1e-7))
+      if(m.parts.some(b=>b.operations&&CutSolid.outlined(b)?CutSolid.bounds(b).lo[1]< -CutSolid.deskTolerance:
+        (special(b)||round(b)?Solid.shape(b).lo[1]:b.p[1])< -1e-7))
         throw Error("机の下に部品があります。高さを確認してください。");
       if(!rooted.size)throw Object.assign(Error("机に接する平らな面がありません。固定する面を選んでください。"),{missingDesk:true});
     }
@@ -8562,7 +8736,7 @@ const Model = (() => {
   function supportFace(model,part) {
     if (model.support.part===part.id) return model.support.face;
     if(model.support.part!=='desk')return -1;
-    return special(part)||round(part)?BodyMesh.desk(part):part.p[1]===0?2:-1;
+    return special(part)||round(part)||part.operations&&CutSolid.outlined(part)?BodyMesh.desk(part):part.p[1]===0?2:-1;
   }
   // Preserve the original axis convention for saved projects without lineAxis.
   function loadAxes(b,l){
@@ -8678,7 +8852,7 @@ const Model = (() => {
   }
   return {defaultForce,minForce,maxForce,validForce,forceRange,maxParts,partLimitMessage,remainingCopies,analysisModes,setAnalysisMode,get analysisMode(){return analysisMode;},
     get cellLimit(){return analysisModes[analysisMode].limit;},
-    material,fiberAxis,materialAxes,materialWood,massDensity,massGrams,materialIssue,testMaterial,q1Reason,woodAxes,woodOrder,axesByKind,kind,focused,focus,targets,refineLines,splitNear,teachingWood,checkWood,advanced,loads,push,pull,faceLoad,hasFaceLoad,splitParts,hasPanel,supports,hinged,clamped,localClamps,supportScope,newSupports,directedLoad,mapped,isFree,nextName,numbered,displayName,special,sameUnit,members,translated,profiles,round,radius,directions,blankMember,memberBounds,freePosition,createMember,inFront,capContact,radialGap,grid,meshStep,meshStepFor,elementCount,overlaps,checkLocks,checkOverlap,labels,jointTypes:joints,connection,clone,part,initial,end,contact,key,candidates,inspect,ready,checkSupport,range,supportFace,loadAxes,line};
+    material,fiberAxis,materialAxes,materialWood,massDensity,massGrams,materialIssue,testMaterial,q1Reason,woodAxes,woodOrder,axesByKind,kind,focused,focus,targets,refineLines,splitNear,teachingWood,checkWood,advanced,loads,push,pull,faceLoad,hasFaceLoad,splitParts,hasPanel,supports,hinged,clamped,localClamps,supportScope,newSupports,directedLoad,mapped,isFree,nextName,numbered,displayName,special,sameUnit,members,translated,profiles,round,radius,directions,blankMember,memberBounds,freePosition,createMember,inFront,capContact,radialGap,grid,meshStep,meshStepFor,elementCount,overlaps,checkLocks,checkOverlap,labels,jointTypes:joints,connection,clone,part,initial,end,contact,key,candidates,inspect,areaFaces,areaIssue,ready,checkSupport,range,supportFace,loadAxes,line};
 })();
 
 "use strict";
@@ -10231,7 +10405,49 @@ const CutSolid=(()=>{
   function center(b){
     return outlined(b)&&extent(b)?.center||Solid.center(b);
   }
-  return {pieces,edges,has,relation,nearest,stops,fit,extent,bounds,outlined,at,center};
+  // Automatic desk support can also touch a cut plane. Slot 6 is
+  // internal to the solver and colour map, never a saved face choice.
+  // Each of the three local coordinates is rounded to 0.0001 mm.
+  // Bound their combined error projected onto the vertical world axis.
+  const deskCut=6,deskTolerance=Math.sqrt(3)*.00005;
+  const onDesk=pts=>pts.length>=3&&pts.every(p=>Math.abs(p[1])<=deskTolerance);
+  function deskPatch(b){
+    const points=[];
+    let area=0,total=[0,0,0];
+    for(const cell of pieces(b))for(const {pts,n} of cell.faces){
+      if(n[1]>-1+1e-10||!onDesk(pts))continue;
+      const a=pts[0];
+      for(let j=2;j<pts.length;j++){
+        const c=pts[j-1],d=pts[j];
+        const w=Math.hypot(...Solid.cross(sub(c,a),sub(d,a)))/2;
+        area+=w;total=add(total,mul(Solid.mean([a,c,d]),w));
+      }
+      points.push(pts);
+    }
+    return area>eps?{points,area,m:mul(total,1/area)}:null;
+  }
+  // Manual area conditions refer to the six original face planes.
+  // A vertex or a lone edge on a plane is not a usable support or load.
+  function outerFaces(b){
+    const faces=Solid.shape(b).faces;
+    if(!outlined(b))return faces;
+    const cells=pieces(b),result=[];
+    for(const face of faces){
+      let area=0,total=[0,0,0];
+      for(const cell of cells)for(const f of cell.faces){
+        if(!f.pts.every(p=>Math.abs(dot(face.n,sub(p,face.o)))<eps))continue;
+        const a=f.pts[0];
+        for(let j=2;j<f.pts.length;j++){
+          const c=f.pts[j-1],d=f.pts[j];
+          const w=Math.hypot(...Solid.cross(sub(c,a),sub(d,a)))/2;
+          area+=w;total=add(total,mul(Solid.mean([a,c,d]),w));
+        }
+      }
+      if(area>eps)result.push({...face,area,m:mul(total,1/area)});
+    }
+    return result;
+  }
+  return {deskCut,deskTolerance,onDesk,deskPatch,outerFaces,pieces,edges,has,relation,nearest,stops,fit,extent,bounds,outlined,at,center};
 })();
 
 "use strict";
@@ -11705,8 +11921,10 @@ const BodyMesh=(()=>{
     return area>0?Solid.mul(total,1/area):null;
   }
   function desk(b){
-    const face=Solid.shape(b).faces.find(f=>!f.wall&&f.pts.every(p=>Math.abs(p[1])<1e-7));
-    return face?.id??-1;
+    const faces=b.operations&&CutSolid.outlined(b)?CutSolid.outerFaces(b):Solid.shape(b).faces;
+    const face=faces.find(f=>!f.wall&&f.pts.every(p=>Math.abs(p[1])<1e-7));
+    if(face)return face.id;
+    return b.operations&&CutSolid.outlined(b)&&CutSolid.deskPatch(b)?CutSolid.deskCut:-1;
   }
   function support(b,f){
     const t=[.5,.5,.5];t[f>>1]=f%2;return at(b,t);
@@ -13578,6 +13796,20 @@ const Conditions=(()=>{
             if(t>=-1e-8&&t<=1+1e-8&&Math.hypot(...sub(v,mul(dir,t)))<1e-6)ids.add(n);
           }
           if(ids.size<2)throw Error('加工辺に沿って分割できません。支える線を選び直してください。');
+        }else if(scope==='area'&&b.operations&&f===CutSolid.deskCut){
+          // Use complete exterior facets. A corner or a line at y=0 must
+          // not clamp a board, nor may a trimmed element fix a void.
+          let area=0;
+          for(const c of blocks[part])for(const side of c.exposed??[]){
+            if(c.trim)continue;
+            const nodes=faces[side].map(j=>c.n[j]),p=nodes.map(n=>pt[n]);
+            if(!CutSolid.onDesk(p))continue;
+            area+=Math.abs(Solid.cross(sub(p[2],p[0]),sub(p[3],p[1]))[1])/2;
+            for(const n of nodes)ids.add(n);
+          }
+          const expected=CutSolid.deskPatch(b).area;
+          if(!area||Math.abs(expected-area)>expected*1e-5)
+            throw Error('机に接する切り口を分割できません。固定する面を選び直してください。');
         }else if(scope==='area'){
           for(const c of blocks[part])if(c.sides.includes(f))for(const j of faces[f])ids.add(c.n[j]);
         }else if(!grids[part].cut){
@@ -15935,7 +16167,7 @@ const ConditionTargets=(()=>{
     select.setAttribute('aria-label',caption);
     select.previousElementSibling.textContent=caption;
     if(scope==='area'){
-      fill(select,Model.labels.map((_,i)=>[i,name(b,i)]),item.face);
+      fill(select,Model.areaFaces(b).map(i=>[i,name(b,i)]),item.face);
       showChoice(select);
       select.onchange=()=>onSite({face:Number(select.value)});
       return;
@@ -21719,6 +21951,7 @@ const LoadTools=(()=>{
       if(face<0)return false;
       const type=desk?'area':Model.supportScope(s);
       if(type==='area'){
+        if(desk&&b.operations&&face===CutSolid.deskCut)return Math.abs(p[1])<=10;
         const t=BodyMesh.coordinates(b,p);t[face>>1]=face%2;
         return dist(BodyMesh.at(b,t))<=10;
       }
@@ -25184,6 +25417,15 @@ const Model = (() => {
   const hasPanel=m=>!!m?.materialSet&&m.parts.some(b=>material(m,b).panel);
   const mapped=m=>hasPanel(m)||advanced(m)||!!m?.parts.some(b=>special(b)||round(b)||b.operations&&CutSolid.has(b))||
     !!m?.joints?.some(j=>j.spring||j.flex&&Slip.active(m,j).length);
+  // Area loads and supports use face IDs, including on saved projects.
+  // An outline may remove a whole face without changing the stock size.
+  function areaFaces(b){
+    return b?.operations&&CutSolid.outlined(b)?CutSolid.outerFaces(b).map(f=>f.id):[0,1,2,3,4,5];
+  }
+  function areaIssue(b,face,load){
+    if(!b||areaFaces(b).includes(face))return '';
+    return b.name+'の'+(load?'荷重':'支え')+'を設定した面が加工でなくなりました。面を選び直してください。';
+  }
   function ready(m) {
     inspect(m);
     if(!m.parts.length) throw Error("まず部材を追加してください。");
@@ -25193,6 +25435,14 @@ const Model = (() => {
     }
     checkOverlap(m);
     if(m.load.kind==='none'&&!m.density)throw Error('荷重を追加するか、自重をオンにしてください。');
+    for(const l of loads(m))if(l.kind==='area'){
+      const issue=areaIssue(m.parts.find(b=>b.id===l.part),l.face,true);
+      if(issue)throw Error(issue);
+    }
+    for(const s of supports(m))if(s.part!=='desk'&&supportScope(s)==='area'){
+      const issue=areaIssue(m.parts.find(b=>b.id===s.part),s.face,false);
+      if(issue)throw Error(issue);
+    }
     for(const l of loads(m))if(faceLoad(l)&&l.kind!=='none'){
       const problem=BodyMesh.normalIssue(m.parts.find(b=>b.id===l.part),l);
       if(problem)throw Error(problem);
@@ -25214,7 +25464,8 @@ const Model = (() => {
   function checkSupport(m){
     const rooted=new Set(m.parts.filter(b=>supportFace(m,b)>=0).map(b=>b.id));
     if(m.support.part==="desk"){
-      if(m.parts.some(b=>(special(b)||round(b)?Solid.shape(b).lo[1]:b.p[1])< -1e-7))
+      if(m.parts.some(b=>b.operations&&CutSolid.outlined(b)?CutSolid.bounds(b).lo[1]< -CutSolid.deskTolerance:
+        (special(b)||round(b)?Solid.shape(b).lo[1]:b.p[1])< -1e-7))
         throw Error("机の下に部品があります。高さを確認してください。");
       if(!rooted.size)throw Object.assign(Error("机に接する平らな面がありません。固定する面を選んでください。"),{missingDesk:true});
     }
@@ -25230,7 +25481,7 @@ const Model = (() => {
   function supportFace(model,part) {
     if (model.support.part===part.id) return model.support.face;
     if(model.support.part!=='desk')return -1;
-    return special(part)||round(part)?BodyMesh.desk(part):part.p[1]===0?2:-1;
+    return special(part)||round(part)||part.operations&&CutSolid.outlined(part)?BodyMesh.desk(part):part.p[1]===0?2:-1;
   }
   // Preserve the original axis convention for saved projects without lineAxis.
   function loadAxes(b,l){
@@ -25346,7 +25597,7 @@ const Model = (() => {
   }
   return {defaultForce,minForce,maxForce,validForce,forceRange,maxParts,partLimitMessage,remainingCopies,analysisModes,setAnalysisMode,get analysisMode(){return analysisMode;},
     get cellLimit(){return analysisModes[analysisMode].limit;},
-    material,fiberAxis,materialAxes,materialWood,massDensity,massGrams,materialIssue,testMaterial,q1Reason,woodAxes,woodOrder,axesByKind,kind,focused,focus,targets,refineLines,splitNear,teachingWood,checkWood,advanced,loads,push,pull,faceLoad,hasFaceLoad,splitParts,hasPanel,supports,hinged,clamped,localClamps,supportScope,newSupports,directedLoad,mapped,isFree,nextName,numbered,displayName,special,sameUnit,members,translated,profiles,round,radius,directions,blankMember,memberBounds,freePosition,createMember,inFront,capContact,radialGap,grid,meshStep,meshStepFor,elementCount,overlaps,checkLocks,checkOverlap,labels,jointTypes:joints,connection,clone,part,initial,end,contact,key,candidates,inspect,ready,checkSupport,range,supportFace,loadAxes,line};
+    material,fiberAxis,materialAxes,materialWood,massDensity,massGrams,materialIssue,testMaterial,q1Reason,woodAxes,woodOrder,axesByKind,kind,focused,focus,targets,refineLines,splitNear,teachingWood,checkWood,advanced,loads,push,pull,faceLoad,hasFaceLoad,splitParts,hasPanel,supports,hinged,clamped,localClamps,supportScope,newSupports,directedLoad,mapped,isFree,nextName,numbered,displayName,special,sameUnit,members,translated,profiles,round,radius,directions,blankMember,memberBounds,freePosition,createMember,inFront,capContact,radialGap,grid,meshStep,meshStepFor,elementCount,overlaps,checkLocks,checkOverlap,labels,jointTypes:joints,connection,clone,part,initial,end,contact,key,candidates,inspect,areaFaces,areaIssue,ready,checkSupport,range,supportFace,loadAxes,line};
 })();
 
 "use strict";
@@ -26899,7 +27150,49 @@ const CutSolid=(()=>{
   function center(b){
     return outlined(b)&&extent(b)?.center||Solid.center(b);
   }
-  return {pieces,edges,has,relation,nearest,stops,fit,extent,bounds,outlined,at,center};
+  // Automatic desk support can also touch a cut plane. Slot 6 is
+  // internal to the solver and colour map, never a saved face choice.
+  // Each of the three local coordinates is rounded to 0.0001 mm.
+  // Bound their combined error projected onto the vertical world axis.
+  const deskCut=6,deskTolerance=Math.sqrt(3)*.00005;
+  const onDesk=pts=>pts.length>=3&&pts.every(p=>Math.abs(p[1])<=deskTolerance);
+  function deskPatch(b){
+    const points=[];
+    let area=0,total=[0,0,0];
+    for(const cell of pieces(b))for(const {pts,n} of cell.faces){
+      if(n[1]>-1+1e-10||!onDesk(pts))continue;
+      const a=pts[0];
+      for(let j=2;j<pts.length;j++){
+        const c=pts[j-1],d=pts[j];
+        const w=Math.hypot(...Solid.cross(sub(c,a),sub(d,a)))/2;
+        area+=w;total=add(total,mul(Solid.mean([a,c,d]),w));
+      }
+      points.push(pts);
+    }
+    return area>eps?{points,area,m:mul(total,1/area)}:null;
+  }
+  // Manual area conditions refer to the six original face planes.
+  // A vertex or a lone edge on a plane is not a usable support or load.
+  function outerFaces(b){
+    const faces=Solid.shape(b).faces;
+    if(!outlined(b))return faces;
+    const cells=pieces(b),result=[];
+    for(const face of faces){
+      let area=0,total=[0,0,0];
+      for(const cell of cells)for(const f of cell.faces){
+        if(!f.pts.every(p=>Math.abs(dot(face.n,sub(p,face.o)))<eps))continue;
+        const a=f.pts[0];
+        for(let j=2;j<f.pts.length;j++){
+          const c=f.pts[j-1],d=f.pts[j];
+          const w=Math.hypot(...Solid.cross(sub(c,a),sub(d,a)))/2;
+          area+=w;total=add(total,mul(Solid.mean([a,c,d]),w));
+        }
+      }
+      if(area>eps)result.push({...face,area,m:mul(total,1/area)});
+    }
+    return result;
+  }
+  return {deskCut,deskTolerance,onDesk,deskPatch,outerFaces,pieces,edges,has,relation,nearest,stops,fit,extent,bounds,outlined,at,center};
 })();
 
 "use strict";
@@ -28373,8 +28666,10 @@ const BodyMesh=(()=>{
     return area>0?Solid.mul(total,1/area):null;
   }
   function desk(b){
-    const face=Solid.shape(b).faces.find(f=>!f.wall&&f.pts.every(p=>Math.abs(p[1])<1e-7));
-    return face?.id??-1;
+    const faces=b.operations&&CutSolid.outlined(b)?CutSolid.outerFaces(b):Solid.shape(b).faces;
+    const face=faces.find(f=>!f.wall&&f.pts.every(p=>Math.abs(p[1])<1e-7));
+    if(face)return face.id;
+    return b.operations&&CutSolid.outlined(b)&&CutSolid.deskPatch(b)?CutSolid.deskCut:-1;
   }
   function support(b,f){
     const t=[.5,.5,.5];t[f>>1]=f%2;return at(b,t);
@@ -31732,6 +32027,8 @@ const ConditionUI=(()=>{
       if(wrong){$('supportManual').open=true;wrong.reportValidity();return;}
       if(design!==d.model||items[d.index]!==d.base){status('拘束の一覧から選び直してください。',true);return;}
       if(!Assignment.restAllowed(d.item.kind||'fixed',Model.supportScope(d.item)))return;
+      const issue=Model.supportScope(d.item)==='area'&&Model.areaIssue(part(d.item.part),d.item.face,false);
+      if(issue){status(issue,true);return;}
       try{Model.inspect(previewSupport(design));}catch(error){status(error.message,true);return;}
     }
     const changed=save&&(d.add||JSON.stringify(d.item)!==JSON.stringify(d.base));
@@ -31793,8 +32090,9 @@ const ConditionUI=(()=>{
         }
       }
     }
-    site.textContent=text;
-    $('restApply').disabled=!d.ready;
+    const issue=scope==='area'&&d.ready&&Model.areaIssue(b,s.face,false);
+    site.textContent=issue||text;
+    $('restApply').disabled=!d.ready||!!issue;
     $('supportHelp').hidden=!$('restScopeHint').hidden;
     for(const b of $('restAxes').children)b.setAttribute('aria-pressed',String(+b.dataset.axis===s.axis));
     $('restAxes').hidden=s.kind!=='roller';
@@ -31857,6 +32155,10 @@ const ConditionUI=(()=>{
     return Model.faceLoad(l)?faceOptions.find(([i])=>i===l.direction)[1]:names[l.direction];
   }
   function faceError(l){
+    if(l?.kind==='area'){
+      const issue=Model.areaIssue(part(l.part),l.face,true);
+      if(issue)return issue;
+    }
     return l?.kind!=='none'&&Model.faceLoad(l)?BodyMesh.normalIssue(part(l.part),l):'';
   }
   function valid(move=false){
@@ -32015,6 +32317,10 @@ const ConditionUI=(()=>{
     if(Object.hasOwn(patch,'face')&&!Object.hasOwn(patch,'part'))delete item.lineAxis;
     clearCut(item);
     Object.assign(item,patch);
+    if(patch.part&&patch.part!=='desk'&&scopeOf(key,item)==='area'){
+      const faces=Model.areaFaces(part(patch.part));
+      if(!faces.includes(item.face))item.face=faces[0];
+    }
     if(key==='support')normalize(item);else{delete item.pad;delete item.lineRange;normalizeLoad(item);}
     if(key==='support'&&restDraft){updateSupport();return;}
     if(key==='load'&&loadDraft){updateLoad(true);return;}
@@ -32048,6 +32354,10 @@ const ConditionUI=(()=>{
         item.width=item.height;item.height=50;
       }
       if(scope==='line')item.fullSpan=true;
+    }
+    if(scope==='area'&&item.part!=='desk'){
+      const faces=Model.areaFaces(part(item.part));
+      if(!faces.includes(item.face))item.face=faces[0];
     }
     return item;
   }
@@ -32135,7 +32445,7 @@ const ConditionUI=(()=>{
     if(StudentUI)ConditionTargets.render('support',s,scope,restDraft?.add?Model.supports(design).length:focus.support,patch=>changeSite('support',patch));
     else{
       const choices=focus.support===0?[['desk','机との接触面すべて']]:[];
-      for(const p of design.parts)for(let i=0;i<6;i++)choices.push([p.id+':'+i,p.name+'・'+FeatureNames.face(p,i)]);
+      for(const p of design.parts)for(const i of area?Model.areaFaces(p):[0,1,2,3,4,5])choices.push([p.id+':'+i,p.name+'・'+FeatureNames.face(p,i)]);
       fill($('support'),choices,s.part==='desk'?'desk':s.part+':'+s.face);
     }
     for(const button of document.querySelectorAll('.supportScope button')){
@@ -32195,7 +32505,7 @@ const ConditionUI=(()=>{
     if(StudentUI)ConditionTargets.render('load',l,kind,focus.load,patch=>changeSite('load',patch));
     else{
       fill($('loadPart'),design.parts.map(b=>[b.id,b.name]),l.part);
-      fill($('loadFace'),Model.labels.map((v,i)=>[i,FeatureNames.face(p,i)]),l.face);
+      fill($('loadFace'),(kind==='area'?Model.areaFaces(p):[0,1,2,3,4,5]).map(i=>[i,FeatureNames.face(p,i)]),l.face);
     }
     fill($('direction'),[...axisOptions,...faceOptions,[6,'自由に指定']],l.vector?6:l.direction);
     const problem=BodyMesh.normalIssue(p,l);
@@ -32512,7 +32822,8 @@ const ConditionView=(()=>{
       const span=!area&&BodyMesh.span(b,s,at);
       if(span?.error)continue;
       const mid=[.5,.5,.5];mid[f>>1]=f%2;
-      const anchor=area?at(b,mid):span.pos(dot?s.alongPosition/100:.5);
+      const anchor=b.operations&&f===CutSolid.deskCut?CutSolid.deskPatch(b).m:
+        area?at(b,mid):span.pos(dot?s.alongPosition/100:.5);
       anchors[i].push(anchor);
       const [x,y]=point(anchor);
       if(!area)opts.supportGrips?.push({x,y,supportIndex:i,w:24});
@@ -32973,7 +33284,9 @@ const Carving=(()=>{
           // Depth change over one device pixel on this plane, for curved joins.
           const a=Solid.sub(screen[1],screen[0]),c=Solid.sub(screen.at(-1),screen[0]);
           const [nx,ny,nz]=Solid.cross(a,c);
-          const mask=colors&&!recessed?colors[1+7*part+side]:0;
+          const cutDesk=colors&&b.operations&&colors[1+7*part+CutSolid.deskCut]&&
+            face.n[1]<-1+1e-10&&CutSolid.onDesk(face.pts);
+          const mask=cutDesk?1:colors&&!recessed?colors[1+7*part+side]:0;
           palette.push({part,n:face.n,wall:face.wall,mask,grain,fill:(fill??[255,225,184]).map(v=>v*shade),edge,dx:-nx/nz,dy:-ny/nz});
         }
         for(let j=1;j+1<pp.length;j++){
@@ -37769,7 +38082,9 @@ const View = (() => {
       const n=f.n,rgb=useMap?WoodMap.color(result,f.c):shade?null:Stress.color(Stress.value(result,f.c),opts.limit);
       // Clipping may split a single visible element into several polygons.
       index=f.c+1;
-      const faceId=1+7*f.p+f.f+(f.outer===false?faceCount:0);
+      const cutDesk=colors&&m.parts[f.p].operations&&colors[1+7*f.p+CutSolid.deskCut]&&
+        CutSolid.onDesk(n.map(i=>g.pt[i]));
+      const faceId=1+7*f.p+(cutDesk?CutSolid.deskCut:f.f+(f.outer===false?faceCount:0));
       const first=shade?.get(f.p,n[0]);
       for(let i=2;i<n.length;i++)triangle(positions[n[0]],positions[n[i-1]],positions[n[i]],rgb,faceId,
         first,shade?.get(f.p,n[i-1]),shade?.get(f.p,n[i]));
@@ -38819,6 +39134,7 @@ const JointResults=(()=>{
     return model.parts.flatMap(part=>{
       const face=Model.supportFace(model,part);
       if(face<0)return [];
+      if(part.operations&&face===CutSolid.deskCut)return [[part.id,face,CutSolid.deskPatch(part).points]];
       if(shaped){
         const points=[];
         for(let i=0;i<=4;i++)for(let j=0;j<=4;j++){
@@ -38840,6 +39156,7 @@ const JointResults=(()=>{
   function extended(m){
     const ordered=items=>items.map(a=>JSON.stringify(a)).sort();
     const face=(b,f)=>{
+      if(b.operations&&f===CutSolid.deskCut)return CutSolid.deskPatch(b).points;
       const points=[];
       for(let i=0;i<=4;i++)for(let j=0;j<=4;j++){
         const p=[i/4,j/4];p.splice(f>>1,0,f%2);points.push(BodyMesh.at(b,p));
@@ -52833,7 +53150,7 @@ const GlbConversion=(()=>{
       const radius=Math.hypot(...size)/2;
       const limit=Math.min(1e-6,1/(units*radius));
       const aligned=match(vectors,world,limit);
-      return {point:Solid.mul(upright(frame.center),factor),size,vectors,limit,aligned};
+      return {point:Solid.mul(upright(frame.center),factor),size,vectors,limit,aligned,outline:frame.outline};
     });
     // Resolve the remaining directions using the longest off-axis edge.
     // A tall upright's aligned height tells us little about its yaw.
@@ -52860,11 +53177,22 @@ const GlbConversion=(()=>{
       });
       f.vectors=axes.map((axis,i)=>Solid.dot(f.vectors[i],axis)<0?Solid.mul(axis,-1):axis);
       f.axes=axes;
+      // A shoulder inside a notch may coincide with the end of another
+      // part. Use the same world-plane rounding for both sides of the joint.
+      if(f.outline)f.planes=f.outline.map(p=>p.map((u,k)=>{
+        const [low,high]=f.faces[k],positive=Solid.dot(axes[k],f.vectors[k])>0;
+        const distance=u*factor;
+        if(distance<=tolerance)return positive?low:high;
+        if(f.size[k]-distance<=tolerance)return positive?high:low;
+        const plane={d:positive?low.d+distance:high.d-distance};
+        planes.get(axes[k]).push(plane);
+        return plane;
+      }));
     }
     for(const list of planes.values())roundPlanes(list);
     return frames;
   }
-  function part(member,index,{axes,vectors,faces},names){
+  function part(member,index,{axes,vectors,faces,planes},names){
     const dims=[],at=[0,0,0];
     axes.forEach((axis,i)=>{
       const [{d:lo},{d:hi}]=faces[i];
@@ -52873,8 +53201,17 @@ const GlbConversion=(()=>{
     });
     const order=axes.map(v=>world.indexOf(v));
     const aligned=!order.includes(-1);
-    const cutAxes=aligned?order:[0,1,2];
-    const profile=dims[1]===dims[2]?'timber':'board';
+    const {outline}=member.frame;
+    let cutAxes=aligned?order:[0,1,2];
+    if(outline&&!aligned){
+      // Preserve the world slot of the thickness axis. The native position
+      // is measured from the unrotated blank, even for a sloping side rail.
+      const k=vectors[2].map(Math.abs).indexOf(Math.max(...vectors[2].map(Math.abs)));
+      const ij=[0,1,2].filter(i=>i!==k);
+      if(Math.abs(vectors[0][ij[1]])>Math.abs(vectors[0][ij[0]]))ij.reverse();
+      cutAxes=[...ij,k];
+    }
+    const profile=!outline&&dims[1]===dims[2]?'timber':'board';
     const raw=member.name.replace(/[\u0000-\u001f\u007f]/g,' ').trim()||'部材 '+(index+1);
     const shorten=n=>raw.slice(0,n).replace(/[\ud800-\udbff]$/,'').trimEnd();
     let name=shorten(35);
@@ -52885,7 +53222,21 @@ const GlbConversion=(()=>{
     names.add(name);
     const board={id:'glb'+(index+1),name,profile,cutAxes,grain:cutAxes[0],size:[]};
     cutAxes.forEach((axis,k)=>board.size[axis]=dims[k]);
-    if(!aligned)board.basis=vectors;
+    if(!aligned){
+      board.basis=[];
+      cutAxes.forEach((axis,k)=>board.basis[axis]=vectors[k]);
+      if(Solid.dot(Solid.cross(board.basis[0],board.basis[1]),board.basis[2])<0){
+        board.basis[cutAxes[2]]=Solid.mul(vectors[2],-1);
+      }
+    }
+    if(outline){
+      const points=planes.map(p=>p.map(({d},k)=>{
+        const [lo,hi]=faces[k];
+        const along=aligned||Solid.dot(axes[k],vectors[k])>0;
+        return Math.max(0,Math.min(dims[k],mm(along?d-lo.d:hi.d-d)));
+      }));
+      board.operations=[{kind:'outline',axis:cutAxes[2],keep:true,points}];
+    }
     Solid.setCenter(board,at);
     return board;
   }
@@ -52893,7 +53244,7 @@ const GlbConversion=(()=>{
     if(!members.length)throw Error('変換できる部材がありません。');
     const unknown=members.find(m=>!m.frame);
     if(unknown?.issue==='ambiguous')throw Error('「'+unknown.name+'」は面の欠損などで部材の区切りを確認できません。元のCADで部材ごとに形状が残るように書き出してください。');
-    if(unknown)throw Error('「'+unknown.name+'」は直方体と確認できません。穴や加工を残したまま変換できないため、作品全体の変換を見送ります。');
+    if(unknown)throw Error('「'+unknown.name+'」は直方体や一定の厚さの板と確認できません。穴や加工を残したまま変換できないため、作品全体の変換を見送ります。');
     // Bound quadratic pair checks, even for untrusted files. Small over-limit
     // projects still get a complete contact report, never a truncated import.
     if(members.length>2*Model.maxParts)throw Error(Model.partLimitMessage);
@@ -52914,6 +53265,9 @@ const GlbConversion=(()=>{
     const groups=DesignCheck.inspect(next,5,false);
     const issues=groups.flatMap(g=>g.issues).filter(q=>q.kind!=='joint');
     const byId=new Map(next.parts.map((p,k)=>[p.id,k]));
+    // Keep inspection links independent of the selectable contact list.
+    for(const q of issues)if(q.kind==='gap'&&q.ids.length===2)
+      q.pair=q.ids.map(id=>byId.get(id));
     const contacts=Model.candidates(next).map(({a,b,area})=>({
       a:byId.get(a),b:byId.get(b),
       mm2:area.area??area.hi.reduce((s,v,k)=>k===area.axis?s:s*(v-area.lo[k]),1)
@@ -52938,7 +53292,7 @@ const GlbConversion=(()=>{
   // planes unchanged, including for an oblique member or a non-metre export.
   function divide(members,index,factor,axis,{count,distance,reverse=false}){
     const member=members[index],f=member?.frame;
-    if(!f)throw Error('直方体と確認できた部材だけを分割できます。');
+    if(!f||f.outline)throw Error('直方体と確認できた部材だけを分割できます。');
     if(![0,1,2].includes(axis)||!(factor>0&&Number.isFinite(factor)))throw Error('方向と単位を確認してください。');
     const length=mm(f.size[axis]*factor),n=count===undefined?2:count;
     if(!Number.isInteger(n)||n<2)throw Error('分割数は2以上の整数にしてください。');
@@ -52977,154 +53331,9 @@ const GlbConversion=(()=>{
 })();
 
 "use strict";
-// Configure a detached native design. Nothing in a GLB specifies a fixture,
-// the load magnitude, or how the user intends to test the assembly.
-function glbStrength(mark,commit){
-  const panel=$('glbStrength'),setup=$('glbSetup'),go=$('glbToStrength');
-  const rest=$('glbRestPart'),supportFace=$('glbRestFace');
-  const load=$('glbLoadPart'),loadFace=$('glbLoadFace');
-  const direction=$('glbDirectionOfForce'),force=$('glbForce'),state=$('glbReady');
-  let model,pickingRest=false,initialized=false,frameVersion=0;
-  function available(){
-    let note='';
-    if(StudentUI&&!Assignment.allowed('strength'))note='この課題では強度シミュレーションは使えません。';
-    else if(StudentUI&&(!Assignment.restAllowed('fixed','area')||!Assignment.scopeAllowed('load','area')))
-      note='この課題では、作業台に変換してから強度シミュレーションで課題に合う支えと荷重を設定してください。';
-    setup.hidden=!!note;
-    $('glbRestriction').hidden=!note;$('glbRestriction').textContent=note;
-    return !note;
-  }
-  // Keep the inputs while reviewing the same geometry. Never reuse the
-  // detached model: joint choices may have changed since the last visit.
-  function hide(){
-    if(!model)return;
-    panel.hidden=true;model=null;
-    $('glbPickHint').hidden=true;
-    mark(null);
-  }
-  function reset(){
-    hide();
-    initialized=false;pickingRest=false;force.value='';
-  }
-  function pickMode(fixed){
-    pickingRest=fixed;
-    $('glbPickRest').setAttribute('aria-pressed',String(fixed));
-    $('glbPickLoad').setAttribute('aria-pressed',String(!fixed));
-    $('glbPickHint').hidden=false;
-    $('glbPickHint').textContent=(fixed?'固定する面':'力をかける面')+'をタップ　ドラッグで回転';
-  }
-  $('glbPickRest').onclick=()=>pickMode(true);
-  $('glbPickLoad').onclick=()=>pickMode(false);
-  function faces(fixed,face){
-    const field=fixed?supportFace:loadFace;
-    const b=fixed&&rest.value==='desk'?null:model.parts[Number((fixed?rest:load).value)];
-    field.hidden=!b;
-    $('glbDeskCount').hidden=rest.value!=='desk';
-    if(!b)return;
-    // Face IDs are local to each native blank, even on a rotated board.
-    const options=Model.labels.map((_,k)=>[k,FeatureNames.face(b,k)]);
-    const order=Solid.shape(b).faces.slice().sort((a,b)=>a.n[1]-b.n[1]);
-    fill(field,options,face??(fixed?order[0]:order.at(-1)).id);
-  }
-  function update(){
-    go.disabled=true;
-    const fixed=rest.value==='desk'?null:model.parts[Number(rest.value)];
-    const target=model.parts[Number(load.value)];
-    model.support=fixed?{part:fixed.id,face:Number(supportFace.value)}:{part:'desk',face:2};
-    model.load={part:target.id,face:Number(loadFace.value),kind:'area',height:50,
-      direction:Number(direction.value),force:force.valueAsNumber,forceReviewed:true};
-    const rests=model.parts.map(b=>Model.supportFace(model,b));
-    const n=rests.filter(f=>f>=0).length;
-    $('glbDeskCount').textContent='Y = 0 の接触面を固定（'+n+' 部材）';
-    mark({rests,load:Number(load.value),face:model.load.face,
-      frameVersion,zUp:$('glbUp').value==='z',frames:model.parts.map(b=>({axes:Solid.basis(b),size:b.size}))});
-    state.classList.add('problem');
-    try{
-      // Show missing supports before asking for a force. Once the force
-      // is valid, Model.ready repeats this check with all native conditions.
-      if(!force.value)Model.checkSupport(model);
-      if(rests[Number(load.value)]===model.load.face)throw Error('固定した面と異なる面に力をかけてください。');
-      if(!force.value)throw Error('面全体にかける力を入力してください。');
-      if(!force.validity.valid||!Model.validForce(model.load.force))throw Error('表示された範囲で力を入力してください。');
-      if(StudentUI){
-        const errors=Assignment.issues(model);
-        if(errors.length)throw Error(errors[0]);
-      }
-      Model.ready(model);
-      state.textContent='解析画面で条件を確認し、「解析する」を押してください。';
-      state.classList.remove('problem');go.disabled=false;
-    }catch(e){
-      state.textContent=e.message+(e.unsupportedId?'「戻る」から接合を見直せます。':'');
-    }
-  }
-  function pick(index,face){
-    if(!model)return false;
-    if(index>=0&&Number.isInteger(face)){
-      (pickingRest?rest:load).value=String(index);
-      faces(pickingRest,face);update();
-    }
-    return true;
-  }
-  function initialize(next){
-    // A new conversion can renumber faces even when the GLB and up axis
-    // are unchanged. Joint-only edits reuse the same part frames.
-    frameVersion++;
-    const items=next.parts.map((b,i)=>[i,b.name]);
-    // Suggest the largest upward face at the highest level. The user can
-    // change both surfaces and must supply the force before committing.
-    let top;
-    for(const [i,b] of next.parts.entries())for(const f of Solid.shape(b).faces){
-      if(f.n[1]<=0)continue;
-      const area=b.size.reduce((s,v,k)=>k===(f.id>>1)?s:s*v,1);
-      if(!top||f.m[1]>top.y+1e-6||Math.abs(f.m[1]-top.y)<=1e-6&&area>top.area)
-        top={i,face:f.id,y:f.m[1],area};
-    }
-    fill(rest,[['desk','机に触れる面すべて'],...items],'desk');faces(true);
-    fill(load,items,top.i);faces(false,top.face);
-    fill(direction,[...ConditionUI.axisOptions,...ConditionUI.faceOptions],2);
-    initialized=true;
-  }
-  function open(next){
-    if(!available())return;
-    model=next;
-    if(!initialized)initialize(next);
-    const task=StudentUI&&Assignment.current;
-    force.min=task?task.min:Model.minForce;
-    force.max=task?task.max:Model.maxForce;
-    force.placeholder='例　'+(task?Assignment.initialForce():Model.defaultForce);
-    $('glbLimit').textContent='入力範囲　'+(task?Assignment.forceRange():Model.forceRange)+'　面全体に均等に分配';
-    const missing=Model.candidates(next).length-next.joints.length;
-    $('glbStrengthSummary').textContent=next.parts.length+' 部材・接合 '+next.joints.length+' 組・'+(next.materialSet?MaterialUI.summary(next):'教材標準の木材')+
-      (missing?'。未選択の '+missing+' 組は未接合のまま計算します。':'');
-    go.textContent=design.parts.length||reference||needsSave?'入れ替えて解析画面へ':'変換して解析画面へ';
-    $('glbConfirm').hidden=true;panel.hidden=false;
-    pickMode(pickingRest);update();
-  }
-  for(const [field,fixed] of [[rest,true],[load,false]]){
-    field.onchange=()=>{pickMode(fixed);faces(fixed);update();};
-  }
-  supportFace.onchange=()=>{pickMode(true);update();};
-  loadFace.onchange=()=>{pickMode(false);update();};
-  direction.onchange=force.oninput=update;
-  $('glbConditionsBack').onclick=()=>{
-    hide();$('glbConfirm').hidden=false;setup.focus();
-  };
-  go.onclick=()=>{
-    update();
-    if(go.disabled||!available())return;
-    try{Model.meshStep(model);}
-    catch(e){state.classList.add('problem');state.textContent=e.message;return;}
-    const next=model;
-    reset();commit(next,true);
-  };
-  return {available,open,hide,reset,pick};
-}
-
-"use strict";
 // These controls only edit a temporary proposal. Neither a file selection
 // nor a contact detection is permission to replace the workbench.
-function glbTransfer(showPair,mark){
-  const strength=glbStrength(mark,commit);
+function glbTransfer(showPair){
   const panel=$('glbTransfer'),tab=$('glbConvert'),list=$('glbContacts');
   const all=$('glbAll'),split=$('glbSplit'),proceed=$('glbProceed'),apply=$('glbApply');
   const chosen=new Set();
@@ -53134,7 +53343,6 @@ function glbTransfer(showPair,mark){
   const material=$('glbMaterial');
   fill(material,[['','教材標準'],...MaterialUI.choices()],'');
   function reset(keepOptions=false){
-    strength.reset();
     $('glbSettingsHint').hidden=true;
     if(!keepOptions){material.value='';keepSubmission.checked=true;keepTitle.checked=keepPlans.checked=false;}
     $('glbCarry').hidden=true;$('glbPreviousTitle').textContent='';
@@ -53196,7 +53404,19 @@ function glbTransfer(showPair,mark){
     problem(blocked);
     $('glbContactCount').textContent='接合候補　'+contacts.length+' 組';
     const notes=$('glbIssues');
-    notes.replaceChildren(...issues.map(q=>el('p',q.title+(q.kind==='overlap'?'　'+q.hint:''))));
+    notes.replaceChildren(...issues.map(q=>{
+      const line=el('p',q.title+(q.kind==='overlap'?'　'+q.hint:''));
+      if(q.pair){
+        const button=el('button','表示');
+        button.type='button';
+        button.setAttribute('aria-label',q.title+'を確認する');
+        button.setAttribute('aria-pressed','false');
+        button.onclick=()=>highlight(button,q.pair);
+        line.append(button);
+      }
+      return line;
+    }));
+    if(issues.some(q=>q.pair))notes.append(el('p','すき間のある部材は接合しません。「表示」で2つの部材を確認できます。'));
     notes.hidden=!issues.length;
     $('glbPolicy').textContent=blocked?'面が接している組を確認できます。':
       contacts.length?'選んだ面だけを接着剤で接合します。':
@@ -53207,7 +53427,6 @@ function glbTransfer(showPair,mark){
     sync();
   }
   function hide(){
-    strength.hide();
     panel.hidden=true;tab.setAttribute('aria-pressed','false');
     if(focused)highlight(null,null);
   }
@@ -53244,7 +53463,9 @@ function glbTransfer(showPair,mark){
     if(focused)highlight(null,null);
     const count=next.parts.length,timber=next.parts.filter(p=>p.profile==='timber').length;
     $('glbCounts').textContent=count+' 部材　接合 '+chosen.size+' / '+plan.contacts.length+' 組'+(chosen.size?'（接着剤）':'');
-    $('glbTypes').textContent='板材 '+(count-timber)+' 枚、角材 '+timber+' 本。断面が正方形の部材は角材とします。';
+    const cut=next.parts.filter(p=>p.operations?.length).length;
+    $('glbTypes').textContent='板材 '+(count-timber)+' 枚、角材 '+timber+' 本。'+
+      (cut?'板材のうち '+cut+' 枚は輪郭を残して変換します。':'断面が正方形の部材は角材とします。');
     showCarryOptions();
     const replace=!!(design.parts.length||reference||needsSave||!$('glbCarry').hidden);
     const caution=StudentUI?(hasChanges()?'\n'+Classroom.saveWarning('読み込みを中止')+'\n':''):
@@ -53252,24 +53473,20 @@ function glbTransfer(showPair,mark){
     const warning=replace?'作業台を入れ替え、比較元と前の解析条件・記録を外します。'+caution:
       '自由設計の作品として作業台に配置します。';
     $('glbReplace').textContent=warning+(StudentUI&&Assignment.current?'課題の設定は引き継ぎます。':'');
-    apply.textContent=replace?'作業台を入れ替える':'作業台に変換';
+    apply.textContent=replace?'作業台を入れ替える':'作業台に配置';
     $('glbChoices').hidden=true;$('glbConfirm').hidden=false;
-    strength.available();
+
     $('glbBack').focus();
   };
   $('glbBack').onclick=()=>{
     $('glbConfirm').hidden=true;$('glbChoices').hidden=false;
     problem(plan.blocked);proceed.focus();
   };
-  $('glbSetup').onclick=()=>{
-    try{strength.open(prepare());}catch(e){problem(e.message);}
-  };
+
   apply.onclick=()=>{
     let next;
     try{next=prepare();}catch(e){problem(e.message);return;}
-    commit(next,false);
-  };
-  function commit(next,analyze){
+
     $('glbDialog').close();
     Workspace.show('design');
     if(StudentUI){
@@ -53283,14 +53500,10 @@ function glbTransfer(showPair,mark){
     }
     DesignReview.close();Arrangement.close();ConditionUI.reset();
     replaceWorkingDesign(next,'GLBから部材を変換');
-    if(analyze){
-      Workspace.show('strength');
-      status('GLBの部材と接合を変換しました。固定面と荷重を確認し、「解析する」を押してください。');
-      return;
-    }
-    status('GLBから'+next.parts.length+'部材を変換しました。接合済み '+next.joints.length+' 組。「元に戻す」で直前の設計に戻せます。');
-  }
-  return {reset,show,hide,pick:strength.pick};
+    status(next.parts.length+'部材を作業台に配置しました。接合済み '+next.joints.length+' 組。'+
+      (StudentUI&&!Assignment.allowed('strength')?'形と接合を確認しましょう。':'形と接合を確認してから「強度評価」に進みましょう。'));
+  };
+  return {reset,show,hide};
 }
 
 "use strict";
@@ -53307,7 +53520,7 @@ function glbDivision({current,factor,axisName,sideLength,preview,replace}){
   const mm=v=>Math.round(v*10000)/10000;
   function describe(){
     const {members,index}=current(),m=members[index];
-    const reason=!m.frame?'直方体と確認できた部材だけを分割できます。':
+    const reason=!m.frame||m.frame.outline?'直方体と確認できた部材だけを分割できます。':
       members.length>=Model.maxParts?'分割後の部材数は'+Model.maxParts+'個までです。':'';
     open.disabled=!!reason;
     undo.hidden=!back.length;redo.hidden=!forward.length;
@@ -53445,7 +53658,7 @@ function glbDivision({current,factor,axisName,sideLength,preview,replace}){
         if(data.error)return error(data.error);
         if(data.picked!==undefined){
           if(division.active)return;
-          if(!transfer.pick(data.picked,data.face)&&(data.picked>=0||!solo.checked))select(data.picked);
+          if(data.picked>=0||!solo.checked)select(data.picked);
           return;
         }
         if(data.extent){
@@ -53455,7 +53668,7 @@ function glbDivision({current,factor,axisName,sideLength,preview,replace}){
           for(const id of ['glbUp','glbScale','glbUnit'])$(id).selectedIndex=0;
           $('glbTriangles').textContent='三角形の数　'+data.count.toLocaleString('ja-JP');
           message.hidden=true;panel.hidden=false;
-          dimensions();pose('angle');
+          dimensions();pose('angle');fit();
         }else{
           busy=false;
           if(canvas.width!==data.width||canvas.height!==data.height){
@@ -53506,7 +53719,7 @@ function glbDivision({current,factor,axisName,sideLength,preview,replace}){
     return axis.map(v=>+v.toFixed(4)).join(', ');
   }
   const list=$('glbList'),solo=$('glbSolo'),review=$('glbInspect');
-  let members=[],selected=-1,last=0,pair=null,marks=null,layout;
+  let members=[],selected=-1,last=0,pair=null,layout;
   // Send a new scene only on a geometry change. null restores the GLB.
   const scene=()=>members.some(m=>m.manual)?members:null;
   const division=glbDivision({
@@ -53520,14 +53733,16 @@ function glbDivision({current,factor,axisName,sideLength,preview,replace}){
       transfer.reset(true);summary();rows();select(index);fit();
     }
   });
-  const transfer=glbTransfer(value=>{pair=value;fit();},value=>{marks=value;redraw();});
+  const transfer=glbTransfer(value=>{pair=value;fit();});
   function summary(){
     const inferred=new Set(members.filter(m=>m.issue==='split').map(m=>m.source));
     const messages=[],split=inferred.size;
     const ambiguous=members.filter(m=>m.issue==='ambiguous').length;
     const shapes=members.filter(m=>m.issue==='shape').length;
     if(ambiguous)messages.push('部材の区切りを確認できない形状が'+ambiguous+'件あります。変換できません。');
-    if(shapes)messages.push('直方体と確認できない形状が'+shapes+'件あります。変換できません。');
+    const cut=members.filter(m=>m.frame?.outline).length;
+    if(cut)messages.push('輪郭を読み取った板が'+cut+'枚あります。部材一覧で形と木目の向きを確認してください。');
+    if(shapes)messages.push('直方体や一定の厚さの板と確認できない形状が'+shapes+'件あります。変換できません。');
     if(split)messages.push('一体化した形状から'+split+'部材を推定しました。「部材一覧」の単独表示で区切りを確認してください。');
     if(members.length>Model.maxParts)messages.push('作業台の上限（'+Model.maxParts+'部品）を超えています。');
     $('glbWarning').hidden=!messages.length;
@@ -53561,12 +53776,12 @@ function glbDivision({current,factor,axisName,sideLength,preview,replace}){
       ambiguous:'面の欠損や複数形状があり、部材の区切りを確定できません。',
       split:'推定した部材です。単独表示で区切りを確認してください。'
     })[issue]||'';
-    const grainNote=frame?.grainTie?'最長の辺が複数あるため、木目方向を仮定しています。':'';
+    const grainNote=frame?.outline?'輪郭加工（'+frame.outline.length+'角形）。加工前の寸法と木目の向きは推定です。':frame?.grainTie?'最長の辺が複数あるため、木目方向を仮定しています。':'';
     $('glbIssue').hidden=!note&&!grainNote;
     $('glbIssue').textContent=note+grainNote;
     const size=frame?frame.size:upright(bounds.extent).map(Math.abs);
-    $('glbDimensions').textContent=(frame?'':'外接寸法　')+size.map(sideLength).join(' × ')+' mm';
-    $('glbPositionLabel').textContent=(frame?'中心位置':'外接箱の中心')+'（mm）';
+    $('glbDimensions').textContent=(frame?.outline?'加工前　':frame?'':'外接寸法　')+size.map(sideLength).join(' × ')+' mm';
+    $('glbPositionLabel').textContent=(frame?.outline?'加工前の中心':frame?'中心位置':'外接箱の中心')+'（mm）';
     const center=upright(frame?frame.center:bounds.center);
     $('glbPosition').querySelectorAll('dd').forEach((dd,k)=>dd.textContent=millimetres(center[k]));
     $('glbDirection').hidden=$('glbBasis').hidden=!frame;
@@ -53668,12 +53883,12 @@ function glbDivision({current,factor,axisName,sideLength,preview,replace}){
       busy=true;queued=false;
       const draft=division.valid;
       task.postMessage({width:Math.round(w*ratio),height:Math.round(h*ratio),axes:basis,zoom,panX,panY,
-        selected:draft?-1:selected,pair,marks,solo:!draft&&(division.active||solo.checked),layout,draft});
+        selected:draft?-1:selected,pair,solo:!draft&&(division.active||solo.checked),layout,draft});
       layout=undefined;
     });
   }
   function fit(){zoom=1;panX=panY=0;redraw();}
-  function pose(name){[yaw,pitch]=poses[name];fit();}
+  function pose(name){[yaw,pitch]=poses[name];redraw();}
   function orbit(dx,dy){
     yaw-=dx;pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,pitch+dy));redraw();
   }
