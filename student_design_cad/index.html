@@ -25595,12 +25595,24 @@ const StudentUI=(()=>{
     $('loadKey').textContent=[area&&'面荷重',loads.some(l=>!l.kind||l.kind==='line')&&'━ 線荷重',
       loads.some(l=>l.kind==='point')&&'● 点荷重'].filter(Boolean).join('　')||'自重';
   }
-  // Face ids match the stress raster. Zero is the background, and the
-  // seventh slot on each part is reserved for cut interiors and sections.
-  function faceMap(m,normal,target){
+  // Keep a partial load in the original face coordinates. The two renderers
+  // interpolate those coordinates on the triangle that wins the depth test,
+  // so holes, nearer boards and amplified displacements all use the same mask.
+  function padTest(plane,areas,a,b,c){
+    const [x,y]=plane.local(a),[bx,by]=plane.local(b),[cx,cy]=plane.local(c);
+    return (u,v)=>{
+      const s=x+u*(bx-x)+v*(cx-x),t=y+u*(by-y)+v*(cy-y);
+      for(const r of areas)if(Math.abs(s-r.x)<=r.halfWidth&&Math.abs(t-r.y)<=r.halfHeight)return 2;
+      return 0;
+    };
+  }
+  const padBuffers=new WeakMap();
+  // The stress raster uses seven slots per part. The mask bits are support (1),
+  // full load (2), selection preview (4) and a per-pixel load test (8).
+  function faceMap(m,normal,target,canvas){
     const show=$('showFaceColors').checked;
     if(!show&&target?.scope!=='area')return null;
-    const map=new Uint8Array(1+7*m.parts.length);
+    const map=new Uint8Array(1+7*m.parts.length),pads=[];
     if(show)for(const s of Model.supports(m)){
       if(Model.supportScope(s)!=='area'||target?.preview&&!target.adding&&target.key==='support'&&s===ConditionUI.selected('support'))continue;
       m.parts.forEach((b,i)=>{
@@ -25608,10 +25620,16 @@ const StudentUI=(()=>{
         if(f>=0)map[1+7*i+f]|=1;
       });
     }
-    if(show)for(const l of Model.loads(m))if(l.kind==='area'&&!l.pad){
+    if(show)for(const l of Model.loads(m))if(l.kind==='area'){
       if(target?.preview&&!target.adding&&target.key==='load'&&l===ConditionUI.selected('load'))continue;
       const i=m.parts.findIndex(b=>b.id===l.part);
-      if(i>=0)map[1+7*i+l.face]|=2;
+      if(i<0)continue;
+      const id=1+7*i+l.face;
+      if(!l.pad){map[id]|=2;continue;}
+      const entry=pads[id]??={plane:Fabrication.plane(m.parts[i],l.face),areas:[]};
+      const {w,h,u,v}=l.pad;
+      entry.areas.push({x:entry.plane.size[0]*u/100,y:entry.plane.size[1]*v/100,halfWidth:w/2,halfHeight:h/2});
+      map[id]|=8;
     }
     if(target?.scope==='area')map[1+7*m.parts.indexOf(target.b)+target.item.face]|=4;
     if(normal){
@@ -25626,7 +25644,23 @@ const StudentUI=(()=>{
         }
       }
     }
-    return map.some(Boolean)?map:null;
+    if(!map.some(Boolean))return null;
+    const tests=[];
+    pads.forEach(({plane,areas},id)=>{
+      if((map[id]&8)&&!(map[id]&2))tests[id]=(a,b,c)=>padTest(plane,areas,a,b,c);
+      else map[id]&=~8;
+    });
+    let pixels;
+    if(tests.length){
+      pixels=padBuffers.get(canvas);
+      if(pixels?.length!==canvas.width*canvas.height){
+        pixels=new Uint8Array(canvas.width*canvas.height);
+        padBuffers.set(canvas,pixels);
+      }
+    }
+    // Only read a pixel for a visible partial face. Each such pixel is
+    // overwritten by its frontmost triangle on every frame.
+    return {masks:map,tests,at:(mask,i)=>mask&8?(mask&7)|pixels[i]:mask,pixels};
   }
   // Fill runs of pixels on the frontmost faces only. A single pattern
   // covers the entire surface without seams between the finite elements.
@@ -34791,6 +34825,7 @@ const ConditionUI=(()=>{
 // Only the application points follow the amplified displacement.
 const ConditionView=(()=>{
   const cache=new WeakMap();
+  const corners=[[.16,.16],[.84,.84],[.16,.84],[.84,.16]];
   function skin(result,part,face){
     if(!cache.has(result))cache.set(result,new Map());
     const map=cache.get(result),key=part*6+face;
@@ -34898,6 +34933,16 @@ const ConditionView=(()=>{
       ctx.fillStyle=ink;ctx.fill();
       return pulling?[to[0]+14*u,to[1]+14*v]:[tail[0]-14*u,tail[1]-14*v];
     }
+    function spread(target,sites,v,ink,spacing=36,size=26){
+      const marks=[point(target)];
+      for(const q of sites){
+        const xy=point(q);
+        if(marks.every(p=>Math.hypot(p[0]-xy[0],p[1]-xy[1])>spacing)){
+          marks.push(xy);arrow(q,v,ink,size,2);
+          if(marks.length===5)break;
+        }
+      }
+    }
     ctx.save();
     const anchors=rests.map(()=>[]);
     for(const [i,s] of rests.entries())for(const b of m.parts){
@@ -34972,9 +35017,10 @@ const ConditionView=(()=>{
       };
       let target=onLine(.5);
       if(l.kind==='area'&&(l.pad||b.operations&&CutSolid.has(b))){
-        // Only shade the portion of the loaded face that still exists.
+        // StudentUI shades both full and partial loads in the visible-face pass.
         const face=Solid.shape(b).faces.find(f=>f.id===l.face),part=m.parts.indexOf(b);
-        const patches=l.pad?BodyMesh.padFaces(b,l).map(poly=>poly.map(p=>opts.amp&&result?at(b,BodyMesh.coordinates(b,p)):p)):
+        const onPad=p=>opts.amp&&result?at(b,BodyMesh.coordinates(b,p)):p;
+        const patches=l.pad?BodyMesh.padFaces(b,l):
           result?.grids?.[part]?.cut
           ?skin(result,part,l.face).map(p=>p.vertices.map(n=>Solid.add(result.pt[n],Solid.mul(result.disp[n],opts.amp||0))))
           :CutSolid.pieces(b).flatMap(q=>q.faces.filter(f=>BodyMesh.wall(b,l.face)?
@@ -34984,22 +35030,35 @@ const ConditionView=(()=>{
         let distance=Infinity;
         const desired=l.pad?BodyMesh.padCenter(b,l)||target:target,sites=[];
         for(const polygon of patches){
-          if(!StudentUI||l.pad){path(polygon.map(point));ctx.fillStyle=l.pad?'#d9602260':'#d960222b';ctx.fill();}
+          if(!StudentUI){
+            path((l.pad?polygon.map(onPad):polygon).map(point));ctx.fillStyle='#d960222b';ctx.fill();
+            if(l.pad&&patches.length===1){ctx.strokeStyle=ink;ctx.lineWidth=1.3;ctx.stroke();}
+          }
           const c=Solid.mean(polygon),d=Math.hypot(...Solid.sub(c,desired));
           if(d<distance){distance=d;target=c;}
-          if(StudentUI)sites.push(c);
+          sites.push(c);
         }
-        // Keep every arrow on material, including boards with openings.
-        if(StudentUI){
-          const marks=[point(target)];
-          for(const c of sites){
-            const xy=point(c);
-            if(marks.every(p=>Math.hypot(p[0]-xy[0],p[1]-xy[1])>46)){
-              marks.push(xy);arrow(c,v,ink,25,2);
-              if(marks.length===5)break;
+        if(l.pad){
+          // Use the same inset as a full face, even when a hole divides the
+          // rectangle into many polygons. Never place an arrow tip in a cut.
+          const plane=Fabrication.plane(b,l.face);
+          const regions=patches.map(poly=>poly.map(plane.local));
+          const inside=(x,y)=>regions.some(poly=>Fabrication.inside(poly,x,y));
+          if(inside(...plane.local(desired)))target=desired;
+          function* candidates(){
+            let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+            for(const poly of regions)for(const [x,y] of poly){
+              x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
             }
+            for(const [u,w] of corners){
+              const x=x0+u*(x1-x0),y=y0+w*(y1-y0);
+              if(inside(x,y))yield onPad(plane.at(x,y));
+            }
+            for(const c of sites)yield onPad(c);
           }
-        }
+          target=onPad(target);
+          spread(target,candidates(),v,ink);
+        }else if(StudentUI)spread(target,sites,v,ink,46,25);
       }else if(l.kind==='area'){
         const pos=(u,w)=>{
           const t=[];t[l.face>>1]=l.face%2;t[trace.cross]=u;t[trace.along]=w;
@@ -35012,13 +35071,7 @@ const ConditionView=(()=>{
           path(outline);ctx.fillStyle='#d960222b';ctx.fill();ctx.strokeStyle=ink;ctx.lineWidth=1.3;ctx.stroke();
         }
         target=pos(.5,.5);
-        const marks=[point(target)];
-        for(const q of [pos(.16,.16),pos(.84,.84),pos(.16,.84),pos(.84,.16)]){
-          const xy=point(q);
-          if(marks.every(p=>Math.hypot(p[0]-xy[0],p[1]-xy[1])>36)){
-            marks.push(xy);arrow(q,v,ink,26,2);
-          }
-        }
+        spread(target,corners.map(([u,w])=>pos(u,w)),v,ink);
       }else if(l.kind==='point'){
         target=trace.pos(l.width/100);
         const [x,y]=point(target);circle(x,y,5,ink,'white');
@@ -35316,7 +35369,7 @@ const Carving=(()=>{
     }
     const {depth,tags}=buf,palette=[null];
     depth.fill(-Infinity);tags.fill(0);
-    function triangle(a,b,c,tag){
+    function triangle(a,b,c,tag,test){
       const ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-a[0],vy=c[1]-a[1],det=ux*vy-uy*vx;
       if(Math.abs(det)<1e-8)return;
       const top=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),bot=Math.min(H,Math.ceil(Math.max(a[1],b[1],c[1])));
@@ -35325,7 +35378,10 @@ const Carving=(()=>{
         const dx=x+.5-a[0],dy=y+.5-a[1],u=(dx*vy-dy*vx)/det,v=(dy*ux-dx*uy)/det;
         if(u< -1e-9||v< -1e-9||u+v>1+1e-9)continue;
         const i=y*W+x,z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
-        if(z>depth[i]){depth[i]=z;tags[i]=tag;}
+        if(z>depth[i]){
+          depth[i]=z;tags[i]=tag;
+          if(test)colors.pixels[i]=test(u,v);
+        }
       }
     }
     if(section){
@@ -35373,13 +35429,15 @@ const Carving=(()=>{
           // Depth change over one device pixel on this plane, for curved joins.
           const a=Solid.sub(screen[1],screen[0]),c=Solid.sub(screen.at(-1),screen[0]);
           const [nx,ny,nz]=Solid.cross(a,c);
-          const cutDesk=colors&&b.operations&&colors[1+7*part+CutSolid.deskCut]&&
+          const cutDesk=colors&&b.operations&&colors.masks[1+7*part+CutSolid.deskCut]&&
             face.n[1]<-1+1e-10&&CutSolid.onDesk(face.pts);
-          const mask=cutDesk?1:colors&&!recessed?colors[1+7*part+side]:0;
-          palette.push({part,n:face.n,wall:face.wall,mask,grain,fill:(fill??[255,225,184]).map(v=>v*shade),edge,dx:-nx/nz,dy:-ny/nz});
+          const mask=cutDesk?1:colors&&!recessed?colors.masks[1+7*part+side]:0;
+          const pad=mask&8?colors.tests[1+7*part+side]:null;
+          palette.push({part,n:face.n,wall:face.wall,mask,pad,grain,fill:(fill??[255,225,184]).map(v=>v*shade),edge,dx:-nx/nz,dy:-ny/nz});
         }
+        const pad=palette[tag].pad;
         for(let j=1;j+1<pp.length;j++){
-          triangle(screen[0],screen[j],screen[j+1],tag);
+          triangle(screen[0],screen[j],screen[j+1],tag,pad?.(face.pts[0],face.pts[j],face.pts[j+1]));
           if(hits)hits.push({part,face:face.id,plane:b.operations?undefined:face,surface:face,pp:[pp[0],pp[j],pp[j+1]],triangle:true,axes});
         }
       }
@@ -35406,7 +35464,7 @@ const Carving=(()=>{
       for(let y=0;y<H;y++){
         let start=0,band=0;
         for(let x=0,i=y*W;x<W;x++,i++){
-          const next=tags[i]?palette[tags[i]].mask:0;
+          const next=tags[i]?colors.at(palette[tags[i]].mask,i):0;
           if(next===band)continue;
           if(band)paint.run(start,y,x-start,band);
           start=x;band=next;
@@ -40171,12 +40229,13 @@ const View = (() => {
       const n=f.n,rgb=useMap?WoodMap.color(result,f.c):shade?null:Stress.color(Stress.value(result,f.c),opts.limit);
       // Clipping may split a single visible element into several polygons.
       index=f.c+1;
-      const cutDesk=colors&&m.parts[f.p].operations&&colors[1+7*f.p+CutSolid.deskCut]&&
+      const cutDesk=colors&&m.parts[f.p].operations&&colors.masks[1+7*f.p+CutSolid.deskCut]&&
         CutSolid.onDesk(n.map(i=>g.pt[i]));
       const faceId=1+7*f.p+(cutDesk?CutSolid.deskCut:f.f+(f.outer===false?faceCount:0));
       const first=shade?.get(f.p,n[0]);
       for(let i=2;i<n.length;i++)triangle(positions[n[0]],positions[n[i-1]],positions[n[i]],rgb,faceId,
-        first,shade?.get(f.p,n[i-1]),shade?.get(f.p,n[i]));
+        first,shade?.get(f.p,n[i-1]),shade?.get(f.p,n[i]),
+        colors?.tests[faceId]?.(g.pt[n[0]],g.pt[n[i-1]],g.pt[n[i]]));
     }
     // Keep all face ids until the edge pass is done. The old test compared
     // only pairs of nonempty pixels, so it missed the outside silhouette.
@@ -40194,7 +40253,7 @@ const View = (() => {
       for(let x=0,j=y*stride+3;x<width;x++,j+=4){
         const i=j>>2,id=faceIds[i];
         if(paint){
-          const next=colors[id]||0;
+          const next=colors.at(colors.masks[id]||0,i);
           if(next!==band){
             if(band)paint.run(start,y,x-start,band);
             start=x;band=next;
@@ -40228,7 +40287,7 @@ const View = (() => {
     // drawImage read from a canvas reused by the other design.
     ctx.putImageData(pixels,0,0);
     paint?.fill();
-    function triangle(a,b,c,rgb,faceId,sa,sb,sc){
+    function triangle(a,b,c,rgb,faceId,sa,sb,sc,test){
       const dx=b[0]-a[0],dy=b[1]-a[1],ex=c[0]-a[0],ey=c[1]-a[1];
       const area=dx*ey-dy*ex;
       // The isolated slice can also be viewed from its back.
@@ -40253,6 +40312,7 @@ const View = (() => {
           }
           pixels.data[j]=rgb[0];pixels.data[j+1]=rgb[1];pixels.data[j+2]=rgb[2];pixels.data[j+3]=255;
           faceIds[i]=faceId;
+          if(test)colors.pixels[i]=test(u,v);
         }
       }
     }
@@ -40454,7 +40514,7 @@ const View = (() => {
       };
     }
     const focus=resize?.target;
-    const colors=StudentUI&&opts.strength&&!opts.section?StudentUI.faceMap(m,result?null:normal,opts.target):null;
+    const colors=StudentUI&&opts.strength&&!opts.section?StudentUI.faceMap(m,result?null:normal,opts.target,canvas):null;
     const machined=!result&&m.parts.some(b=>b.operations);
     if(!result)ResultGeometry.clear(canvas);
     if(result){
