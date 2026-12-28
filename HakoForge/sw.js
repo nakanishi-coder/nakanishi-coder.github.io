@@ -1,7 +1,7 @@
 // Other apps on the same Pages domain share CacheStorage.
 const CACHE_PREFIX = `hakoforge-shell:${self.location.pathname}:`;
-const CACHE_NAME = CACHE_PREFIX + ("355c49102de1edd9");
-const ASSETS = ["assets/PrintSheet-Dc2VseVu.js","assets/Viewport3D-R-z7Y5ac.js","assets/cadScriptExport-Bd-4wtt7.js","assets/compartmentLayout-Bv349tXw.js","assets/export3mf-CF9a2Z5K.js","assets/exportStl-Cs2yqa7S.js","assets/geometryWorker-BPEkpCv2.js","assets/geometryWorkerClient-CfWIsxze.js","assets/index-D0DHy_aJ.css","assets/index-DWJ3Vr_Z.js","assets/manifold-BE4c7gO-.wasm","assets/migrations-DW5JokRX.js","assets/projectArchiveExport-BQ7jErL3.js","assets/schema-BG2FQBKv.js","assets/three.module-DX7OFo10.js"];
+const CACHE_NAME = CACHE_PREFIX + ("1e9b9891052c5c03");
+const ASSETS = ["assets/PrintSheet-B1cVs2Nn.js","assets/Viewport3D-CCCVwyhv.js","assets/cadScriptExport-C8Y4t3MX.js","assets/compartmentLayout-Bv349tXw.js","assets/export3mf-Cu8RQLKC.js","assets/exportStl-Cs2yqa7S.js","assets/geometryWorker-BPEkpCv2.js","assets/geometryWorkerClient-CfWIsxze.js","assets/index-BiwTiEq9.css","assets/index-D6e9Gz4R.js","assets/manifold-BE4c7gO-.wasm","assets/migrations-DW5JokRX.js","assets/projectArchiveExport-C7lIuEV1.js","assets/schema-BG2FQBKv.js","assets/three.module-DX7OFo10.js"];
 const SHELL_URLS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", ...ASSETS];
 const INDEX_URL = new URL("./index.html", self.location.href);
 const SHELL_PATHS = new Set(SHELL_URLS.map((url) => new URL(url, self.location.href).pathname));
