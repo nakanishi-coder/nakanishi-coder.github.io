@@ -1,7 +1,8 @@
 // Other apps on the same Pages domain share CacheStorage.
 const CACHE_PREFIX = `hakoforge-shell:${self.location.pathname}:`;
-const CACHE_NAME = `${CACHE_PREFIX}v1.0.1`;
-const SHELL_URLS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+const CACHE_NAME = CACHE_PREFIX + ("e3de1c393dce6eab");
+const ASSETS = ["assets/Viewport3D-BH0uH3JW.js","assets/cadScriptExport-DogxtCOw.js","assets/compartmentLayout-Bv349tXw.js","assets/export3mf-Dj5Gbtel.js","assets/exportStl-Cs2yqa7S.js","assets/geometryWorker-CJCx1BPw.js","assets/geometryWorkerClient-vZ1JzM3j.js","assets/index-Df4W_4JZ.css","assets/index-DhIGD7AA.js","assets/manifold-BE4c7gO-.wasm","assets/projectArchiveExport-BF0inMCl.js","assets/three.module-DX7OFo10.js"];
+const SHELL_URLS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", ...ASSETS];
 const INDEX_URL = new URL("./index.html", self.location.href);
 const SHELL_PATHS = new Set(SHELL_URLS.map((url) => new URL(url, self.location.href).pathname));
 
@@ -37,7 +38,10 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match(INDEX_URL, { cacheName: CACHE_NAME })));
+    const offline = () => caches.match(INDEX_URL, { cacheName: CACHE_NAME });
+    event.respondWith(fetch(request).then(async response =>
+      response.status >= 500 ? (await offline()) ?? response : response
+    ).catch(offline));
     return;
   }
 
@@ -47,6 +51,6 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (SHELL_PATHS.has(url.pathname)) {
-    event.respondWith(caches.match(request, { cacheName: CACHE_NAME }).then((cached) => cached ?? fetch(request)));
+    event.respondWith(caches.match(url.href, { cacheName: CACHE_NAME }).catch(() => undefined).then(cached => cached ?? fetch(request)));
   }
 });
