@@ -1,7 +1,7 @@
 // Other apps on the same Pages domain share CacheStorage.
 const CACHE_PREFIX = `hakoforge-shell:${self.location.pathname}:`;
-const CACHE_NAME = CACHE_PREFIX + ("8cc1ced629f2e905");
-const ASSETS = ["assets/Viewport3D-Bh8uDzjh.js","assets/cadScriptExport-Dfwizawn.js","assets/compartmentLayout-Bv349tXw.js","assets/export3mf-D0_FtVww.js","assets/exportStl-Cs2yqa7S.js","assets/geometryWorker-CJCx1BPw.js","assets/geometryWorkerClient-vZ1JzM3j.js","assets/index-23jUdBjv.js","assets/index-B2riYEkZ.css","assets/manifold-BE4c7gO-.wasm","assets/projectArchiveExport-CguvD_mY.js","assets/three.module-DX7OFo10.js"];
+const CACHE_NAME = CACHE_PREFIX + ("44c6791f0328eb66");
+const ASSETS = ["assets/PrintSheet-WGiWa-d_.js","assets/Viewport3D-SY5_n1hX.js","assets/cadScriptExport-inXZQfqn.js","assets/compartmentLayout-Bv349tXw.js","assets/export3mf-Bk1GdkRw.js","assets/exportStl-Cs2yqa7S.js","assets/geometryWorker--PKzCZtb.js","assets/geometryWorkerClient-Derg3N9O.js","assets/index-Bi9fFkWb.css","assets/index-Ds6fT-eS.js","assets/manifold-BE4c7gO-.wasm","assets/migrations-DW5JokRX.js","assets/projectArchiveExport-Bdp0oj35.js","assets/schema-BG2FQBKv.js","assets/three.module-DX7OFo10.js"];
 const SHELL_URLS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", ...ASSETS];
 const INDEX_URL = new URL("./index.html", self.location.href);
 const SHELL_PATHS = new Set(SHELL_URLS.map((url) => new URL(url, self.location.href).pathname));
